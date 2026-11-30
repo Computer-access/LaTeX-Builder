@@ -2,7 +2,7 @@
 ; Build the program first (build_exe.bat), then compile this file (build_installer.bat).
 
 #define MyAppName "LaTeX Builder"
-#define MyAppVersion "2.5.1"
+#define MyAppVersion "2.6.0"
 #define MyAppExeName "LaTeXBuilder.exe"
 
 [Setup]

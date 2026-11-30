@@ -1,5 +1,5 @@
 @echo off
-rem Makes installer_output\LaTeXBuilder-Setup-2.5.1.exe with Inno Setup 6 from dist\LaTeXBuilder (an alternative to build_nsis.bat).
+rem Makes installer_output\LaTeXBuilder-Setup-2.6.0.exe with Inno Setup 6 from dist\LaTeXBuilder (an alternative to build_nsis.bat).
 rem Run build_exe.bat first.
 cd /d "%~dp0"
 if not exist "dist\LaTeXBuilder\LaTeXBuilder.exe" (

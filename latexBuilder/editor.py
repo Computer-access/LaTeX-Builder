@@ -33,7 +33,7 @@ from . import templates
 from . import texparse
 from .snippets import CURSOR
 
-VERSION = "2.5.1"
+VERSION = "2.6.0"
 WILDCARD = "TeX files (*.tex)|*.tex|All files (*.*)|*.*"
 OPEN_WILDCARD = "TeX and related files (*.tex;*.bib;*.sty;*.cls;*.ltx)|*.tex;*.bib;*.sty;*.cls;*.ltx|All files (*.*)|*.*"
 PROJ_WILDCARD = "Main .tex file, or a project of LaTeX Builder 1 (*.tex;*.texproj)|*.tex;*.texproj|All files (*.*)|*.*"

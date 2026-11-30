@@ -13,7 +13,7 @@ Unicode true
 ManifestDPIAware true
 
 !ifndef VERSION
-  !define VERSION "2.5.1"
+  !define VERSION "2.6.0"
 !endif
 !define APPNAME "LaTeX Builder"
 !define EXENAME "LaTeXBuilder.exe"
