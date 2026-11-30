@@ -1,0 +1,97 @@
+# Builds LaTeX Builder (PyInstaller) and its NSIS installer on Windows, signs the installer through
+# SignPath Foundation (free code signing for open-source projects) once the project is approved, and
+# attaches it to a GitHub release when a version tag such as v2.6.0 is pushed.
+#
+# Code signing with SignPath Foundation, once:
+#   1. Make the repository public on GitHub (SignPath Foundation signs only open-source code built here).
+#   2. Apply at https://signpath.org (Apply for code signing); give the repository address and the GPL-3.0 licence.
+#   3. After approval, in the SignPath web app: create the project with the slug "latex-builder", a signing
+#      policy with the slug "release-signing", and an artifact configuration with the slug "installer" whose
+#      content is .signpath/installer-artifact-configuration.xml from this repository. Link the project to
+#      this GitHub repository (Trusted Build System: GitHub.com).
+#   4. In GitHub, Settings, Secrets and variables, Actions:
+#        secret   SIGNPATH_API_TOKEN       = the API token of a SignPath CI user that may submit signing requests
+#        variable SIGNPATH_ORGANIZATION_ID = the organization ID shown in SignPath
+#   Until the variable exists the signing step is skipped and the unsigned installer is uploaded.
+#
+# Run it by hand: Actions, "Build and sign", Run workflow. A release: git tag v2.6.0 && git push origin v2.6.0
+
+name: Build and sign
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # for the release
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python packages
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Version number
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path latexBuilder/editor.py -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") { $v = $env:GITHUB_REF_NAME.Substring(1) }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "Version $v"
+
+      - name: Program (PyInstaller)
+        run: python -m PyInstaller --noconfirm --clean --windowed --name LaTeXBuilder --collect-all accessible_output2 --add-data "latexBuilder\manual;latexBuilder\manual" app.py
+
+      - name: Installer (NSIS)
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress; $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          & $nsis /V3 /DVERSION=${{ steps.ver.outputs.version }} installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the unsigned installer
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: LaTeXBuilder-Setup-unsigned
+          path: installer_output/LaTeXBuilder-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Sign the installer (SignPath Foundation)
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: latex-builder
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Upload the signed installer
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: LaTeXBuilder-Setup-signed
+          path: signed/*.exe
+          if-no-files-found: error
+
+      - name: Release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LaTeX Builder ${{ steps.ver.outputs.version }}
+          files: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && 'signed/*.exe' || 'installer_output/LaTeXBuilder-Setup-*.exe' }}

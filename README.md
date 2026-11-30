@@ -1,0 +1,90 @@
+# LaTeX Builder 2.5.1 (stand-alone)
+
+An accessible editor, checker and builder for LaTeX documents, as an ordinary Windows program, for blind and sighted users.
+It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
+
+## What is new in 2.5.1
+- Clearer settings: the list of other languages leaves out the main language; the Extra preamble lines box says what belongs there; footnote and endnote sizes are named plainly; empty values explained for fake italic, the Word template and the references heading; margins say that Top, Bottom, Left and Right override All sides.
+- Build files: build_all.bat makes the program and the installer in one go; build_exe.bat, build_nsis.bat and build_installer.bat work from any folder and stop with a message when a step fails (build_exe.bat nopip skips the Python package update); run_from_source.bat works from a shortcut.
+
+## What was new in 2.5.0
+- Every saved main file keeps its settings in a file of its own: the first Apply of Document Settings moves them into Macros/Macros.tex (Macros/Settings.tex when a Macros.tex of your own exists; it is never overwritten). The main file keeps only the class, the \input, title, author and date.
+- A page header with room for Indian scripts and scaled fonts (no more Overfull \vbox on every page).
+- "ignored error" messages of TeX, such as Infinite glue shrinkage found in box being split when a longtable crosses a page (LaTeX 2025, longtable 4.24), are warnings with an explanation, not errors.
+- Check Document treats files that a settings file brings in as preamble code.
+
+## What was new in 2.4.1
+- ` '' -- and --- print as quotes and dashes in Indian-language documents (the language fonts get Ligatures=TeX).
+- Check Document knows environments of your own that wrap a table or a list, so & and \item inside them are no longer reported.
+- Fonts installed for one user only appear in Choose font, and the explanation says how to make XeLaTeX find them.
+
+## What was new in 2.4.0
+- A new project keeps its long set-up (fonts, language, digits, page, packages, notes) in Macros/Macros.tex; the main file has only the document class, \input{Macros/Macros}, title, author and date. Document Settings, the Package Manager, inserting, New Environment, the check and the build all use that file. Documents made before keep working as they are.
+
+## What was new in 2.3.1
+- Word: documents with native digits no longer stop Pandoc ("Loop encountered in expanding macro lb@stop"); \devanagaridigits{2025} and the other digit commands come out in native digits; layout-only commands such as \vspace or \hyphenpenalty are no longer listed as lost text.
+- Lengths typed as plain numbers get a unit (1.2 becomes 1.2cm; paragraph indent em, spacings pt), so geometry no longer stops with "Illegal unit".
+- \devanagaridigits{\value{footnote}} (and the other scripts) works.
+- Check Document (F4) and Errors and Warnings explain tabularx (or verbatim, comment...) started inside \newenvironment, and a digit command defined twice.
+- Document Settings refuse fake italic or bold values that cannot work (fake italic 0.1 to 0.5).
+
+## What was new in 2.3.0
+- Templates for new documents and projects: books in Kannada, Sanskrit, Hindi, Marathi, Tamil, Telugu, Malayalam, Bengali, Gujarati, Punjabi, Odia, Nepali, Konkani and Assamese, a Kannada book with Sanskrit verses, Sanskrit text with Kannada commentary, articles, and English book, report and article. All build with XeLaTeX and carry the % !TEX program line for other editors.
+- Document Settings now read back footnote and endnote settings, the column rule, empty page style, the pdfLaTeX font packages and line spacing; other languages, Nepali, Konkani and Assamese, and font scale are no longer lost when Document Settings are opened again. Checked with thousands of random settings.
+- chngcntr is no longer loaded (LaTeX has \counterwithin itself).
+- Settings in a clearer order: Title tab (title, subtitle, author, institution, date, then the design), Fonts tab (fonts, then size), Preferences (General, Editor, Speech and Sounds, Keyboard, Build, Word and Pandoc).
+
+## What was new in 2.2.0
+- Numbers: choose Western digits, native digits everywhere, or native digits only for page numbers, chapters and sections, footnotes, tables and figures, equations, lists, other numbers and dates (Document Settings, Language). The digit packages of polyglossia (devanagaridigits for Sanskrit, Hindi and Marathi; bengalidigits, gurmukhidigits, odiadigits) are loaded by themselves, and \devanagaridigits{...}, \kannadadigits{...} and the others also accept \thepage or \arabic{...} without printing 0@.
+- Sans-serif text in Indian scripts (\textsf, sans headings, boxes) gets a font with those letters by itself.
+- Menus use the usual names of LaTeX editors such as TeXstudio, for example Errors and Warnings, Check Document, Toggle Comment, Go to Definition, Package Manager.
+
+## Also new since 2.0.0
+- Numbers no longer come out as 0@: digit commands such as \kannadadigits{\arabic{page}} are repaired during the build, the check (F4) points to them, and native digits now work everywhere (table of contents, references, headers, PDF bookmarks).
+- All settings of a document are in Project, Document settings, on tabs in the order a book is made: Document, Title, Language, Fonts, Page, Margins, Text layout, Footnotes, Endnotes, Packages. Tools, Preferences holds only the settings of the program.
+- Indian languages are set on the Language and Fonts tabs: main language, other languages of the text in one list (Space ticks), fonts asked only for the scripts in use, automatic font switching between scripts, polyglossia, native digits, italic for fonts without italic, and the PDF language for screen readers. Setups written by hand are read into the tabs and cleaned up.
+- Insert, New environment makes an environment of your own (a formatted block, a numbered block like Theorem 1, a box with a frame, or your own code), with its format, font and packages; the definition goes into the preamble of the main file.
+- Inserting adds the packages it needs: tables with book style lines, wrapping columns or over several pages (booktabs, tabularx, longtable), coloured text, two columns, program code, boxes, landscape pages, matrices, and theorem-like environments, which are also defined.
+- Shorter, plainer names in the menus, Preferences and Document settings; your own shortcuts keep working.
+- Packages typed by hand are recognised (spaces, options over several lines, several packages in one line). Add or change options picks the options of about 60 packages from lists and changes the existing line instead of adding a second one; Remove and Add by name are new.
+- Fixed: polyglossia options that stopped the build for Tamil, Telugu, Malayalam, Gujarati, Nepali and Assamese; cleveref with Indian main languages; Document settings moving hyperref after cleveref and dropping the % !TEX program line; Undo needing two presses and Redo not working; speech through the Windows voice for users without a screen reader; Pandoc warnings about preamble set-up lines.
+
+## What was new in 2.0.0
+- A project is simply its main .tex file (the one with \documentclass) and the files it brings in with \input, \include and \subfile. No .texproj file; old ones are converted on opening.
+- The workspace: when no document is open, the window lists the project files or the recent files and projects. Close project is in the Project menu.
+- Builds run on your own files in their folder, so every error points to the real file and line. A PDF made with errors is reported as such.
+- The problem list (F6) explains each error and how to fix it; Check the document (F4) finds mistakes without building.
+- XeLaTeX builds of Kannada, Sanskrit, Hindi and other Indian scripts get correct fonts automatically, also for several scripts in one document.
+- Pandoc output is prepared for the document: parts joined, citations with a matching style, numbered equations, tables and figures, page breaks, pictures, fonts and language.
+- Tabbed preferences and document settings; editing tools from TeXnicCenter and Texmaker (comment lines, matching begin/end, close environment, go to label or file, labels and citations from lists, find in project, stop build, clean auxiliary files, BibTeX/Biber/MakeIndex).
+
+## Running it
+1. Install Python 3.10 or later from python.org (tick "Add python.exe to PATH").
+2. In a command prompt in this folder run: `python -m pip install wxPython accessible-output2`
+3. Start it with `run_from_source.bat`, or `python app.py`. A .tex file name can follow it.
+
+## Making LaTeXBuilder.exe and an installer
+Run `build_all.bat` to make the program and the NSIS installer in one go (`build_all.bat 2.6.0` for another version number, `build_all.bat 2.5.1 nopip` to skip updating the Python packages).
+Or step by step: `build_exe.bat` makes `dist\LaTeXBuilder\LaTeXBuilder.exe` (the whole folder can be copied anywhere), then `build_nsis.bat` makes the installer.
+
+### Installer with NSIS (from cmd)
+1. Install NSIS 3 from https://nsis.sourceforge.io
+2. Open cmd in this folder and run `build_exe.bat`, then `build_nsis.bat` (or `build_nsis.bat 2.0.1` for another version number).
+   Without the batch file: `"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=2.5.1 installer.nsi`
+3. The installer is `installer_output\LaTeXBuilder-Setup-2.5.1.exe`.
+
+It installs for the current user without administrator rights, or for all users (the installer asks when you are an administrator), and has: Start menu shortcuts, an optional desktop shortcut, the Open with entry for .tex files, optional opening of old .texproj files, an entry in Apps and features with an uninstaller, and a note at the end if MiKTeX or Pandoc is missing. The program always goes into its own folder named LaTeX Builder. Uninstalling keeps your settings in %APPDATA%\LaTeXBuilder.
+Silent install: `LaTeXBuilder-Setup-2.5.1.exe /S` (for all users: `/S /AllUsers`, another folder: `/D=C:\Tools\LaTeX Builder` as the last option). Silent uninstall: `Uninstall.exe /S`.
+
+### Installer with Inno Setup (alternative)
+For an installer, install Inno Setup 6 (https://jrsoftware.org/isdl.php) and run `build_installer.bat`. It uses `installer.iss` and creates `installer_output\LaTeXBuilder-Setup-2.5.1.exe`.
+The installer works for the current user without administrator rights (or for all users if you choose), adds a Start menu shortcut, an optional desktop shortcut, an Open with entry for .tex, an uninstaller, and says at the end if MiKTeX or Pandoc is missing.
+Silent install: `LaTeXBuilder-Setup-2.5.1.exe /VERYSILENT /SUPPRESSMSGS`.
+No Windows PC with Python? Upload this folder to a GitHub repository, open Actions, run "Build Windows program and installer", and download the result.
+
+## Speech
+Menus, dialogs and the text area are read by any screen reader as usual. The extra spoken messages are sent to the running screen reader when the optional package `accessible-output2` is installed. A controller DLL from the screen reader vendor
+(for example `nvdaControllerClient64.dll`) placed next to the program also works. The last message is always shown in the status bar.
+
+## Where things are kept
+Settings, shortcuts, logs and crash-recovery copies are in `%APPDATA%\LaTeXBuilder`. The user manual is in the program: press F1.

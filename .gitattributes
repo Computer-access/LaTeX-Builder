@@ -1,0 +1,16 @@
+# cmd files need Windows line endings (labels and goto can fail with Unix ones)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.nsi text eol=crlf
+*.iss text eol=crlf
+# everything else that is text keeps LF in the repository
+*.py text eol=lf
+*.md text eol=lf
+*.tex text eol=lf
+*.yml text eol=lf
+*.txt text
+LICENSE text eol=crlf
+*.png binary
+*.ico binary
+*.dll binary
+*.exe binary

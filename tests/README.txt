@@ -1,0 +1,7 @@
+Tests for LaTeX Builder. Run each with python from this folder; they write their files next to themselves.
+lifecycle.py      every menu command in seven states (nothing open, plain file, main file, project, part file, outside file, new file), dialogs cancelled
+fuzz_settings.py  random Document Settings -> preamble -> read back -> same preamble (arguments: seed count)
+fuzz_build.py     random Document Settings must build with LaTeX (FUZZ_N sets the count)
+test_templates.py every template builds and reads back unchanged
+lang_numbering.py every Indian language with all numbering styles
+Others: digits, own environments, GUI flows for templates and inserting.

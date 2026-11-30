@@ -1,0 +1,56 @@
+# builds (made by build_exe.bat, build_nsis.bat, build_all.bat or the GitHub workflow)
+build/
+dist/
+installer_output/
+LaTeXBuilder.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# LaTeX and Pandoc output anywhere in the tree
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+*.pdf
+*.docx
+*.ent
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.lbpandoc.tex
+lbmacros.tex
+lbfilter.lua
+lbnumeric.csl
+
+# files written by the tests next to themselves
+tests/appdata*/
+tests/lb*/
+tests/fuzzbuild/
+tests/tpltest/
+tests/langs/
+tests/envtest/
+tests/digtest/
+tests/rep/
+
+# private files of the author: the test book, instructions, notes for the next session
+Files for testing/
+Instruction.txt
+Refferences.md
+HANDOFF-*.md
+
+# editors and Windows
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
