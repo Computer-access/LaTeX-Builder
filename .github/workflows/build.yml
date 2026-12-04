@@ -20,7 +20,8 @@ name: Build and sign
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
+    branches: [main]
+    tags: ["v*", "V*"]
 
 permissions:
   contents: write  # for the release

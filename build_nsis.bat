@@ -18,12 +18,17 @@ if not defined MAKENSIS (
   echo NSIS was not found. Install NSIS 3 from https://nsis.sourceforge.io and run this again.
   goto fail
 )
+rem sign the program (only when a certificate is set, see SIGNING.md)
+call "%~dp0sign.cmd" "dist\LaTeXBuilder\LaTeXBuilder.exe"
+if errorlevel 1 goto fail
 "%MAKENSIS%" /V3 /DVERSION=%VER% installer.nsi
 if errorlevel 1 (
   echo.
   echo makensis reported an error. Read the lines above.
   goto fail
 )
+call "%~dp0sign.cmd" "installer_output\LaTeXBuilder-Setup-%VER%.exe"
+if errorlevel 1 goto fail
 echo.
 echo Done: installer_output\LaTeXBuilder-Setup-%VER%.exe
 echo Silent install: LaTeXBuilder-Setup-%VER%.exe /S   (all users: /S /AllUsers)
