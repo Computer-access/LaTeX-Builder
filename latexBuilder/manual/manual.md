@@ -26,6 +26,8 @@ LaTeX Builder is an accessible place to read, write, check and build LaTeX docum
 
 Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe. Settings, shortcuts, logs and recovery copies are kept in %APPDATA%\LaTeXBuilder. Tools, Check Installation lists the programs and fonts that were found.
 
+LaTeX Builder runs in one window. When it is already open and you open a .tex file from Explorer (Enter or Open with), the file opens in that window, which comes to the front; when a dialog of LaTeX Builder is open, the file opens as soon as you close the dialog. For a second window, start LaTeXBuilder.exe --new-window.
+
 ## 3. The two most useful keys
 
 - **Control+Shift+C** opens the list of all commands with their shortcuts. Type part of a name, such as footnote or build, press Down arrow and Enter to run it. You never need to remember a shortcut.
@@ -188,7 +190,7 @@ Modified documents are saved. The main file is compiled in its own folder, so yo
 
 The engine is chosen automatically unless you choose one: a % !TEX program line, Lua code, fontspec or polyglossia, and Indian text all lead to the right engine.
 
-Tones: a short one at the start, a high one for success, a middle one when the PDF was made but with errors, a low one for failure. Still building is announced every 15 seconds.
+Tones: a short one at the start, a high one for success, a middle one when the PDF was made but with errors, a low one for failure. Still building is announced every 15 seconds while LaTeX Builder is the active window, so that it does not interrupt your screen reader in other programs. When a build fails while you are in another program, the list of errors does not open by itself; press F6 when you come back.
 
 ### 8.3 When there are errors
 

@@ -2,6 +2,7 @@
 """LaTeX Builder, stand-alone version.
 
 Run:  python app.py [file.tex ...]
+When LaTeX Builder already runs, the files go to that window (add --new-window for a second window).
 """
 
 import json
@@ -10,6 +11,7 @@ import sys
 
 import wx
 
+import instance
 import ui
 from latexBuilder import logger
 from latexBuilder.editor import EditorFrame
@@ -30,6 +32,7 @@ class Host(object):
 	"""What the editor window expects from the program that hosts it."""
 
 	is_addon = False
+	server = None
 
 	def __init__(self):
 		base = os.environ.get("APPDATA") or os.path.expanduser("~")
@@ -56,15 +59,34 @@ class Host(object):
 			logger.exc("could not save settings")
 
 	def frame_closed(self):
-		pass
+		if self.server is not None:
+			self.server.stop()
+			self.server = None
 
 
 def main(argv):
+	args = [a for a in argv[1:] if a.lower() != "--new-window"]
+	new_window = len(args) != len(argv) - 1
 	app = wx.App(False)
 	host = Host()
 	logger.init(host.dir)
+	checker = None
+	if not new_window:
+		# one window per user: a second start (for example Open with in Explorer) hands its files to the first
+		checker = wx.SingleInstanceChecker("LaTeXBuilder-%s" % wx.GetUserId(), host.dir)
+		if checker.IsAnotherRunning():
+			files = [os.path.abspath(a) for a in args if os.path.isfile(a)]
+			if instance.send_to_running(host.dir, files):
+				logger.log("LaTeX Builder already runs; handed it %d file(s)" % len(files))
+				return 0
+			logger.log("another LaTeX Builder seems to run but does not answer; starting a second window")
 	logger.log("LaTeX Builder stand-alone started")
 	frame = EditorFrame(host)
+	frame.single_instance = checker
+	if not new_window:
+		host.server = instance.Server(host.dir, lambda paths: wx.CallAfter(frame.open_from_elsewhere, paths))
+		if not host.server.start():
+			host.server = None
 	frame.CreateStatusBar()
 
 	def show_status(text):
@@ -76,7 +98,7 @@ def main(argv):
 	ui.sink = show_status
 	frame.Show()
 	opened = False
-	for arg in argv[1:]:
+	for arg in args:
 		if not os.path.isfile(arg):
 			continue
 		path = os.path.abspath(arg)

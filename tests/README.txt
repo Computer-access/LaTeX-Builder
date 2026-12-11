@@ -5,3 +5,5 @@ fuzz_build.py     random Document Settings must build with LaTeX (FUZZ_N sets th
 test_templates.py every template builds and reads back unchanged
 lang_numbering.py every Indian language with all numbering styles
 Others: digits, own environments, GUI flows for templates and inserting.
+test_instance.py  a second start hands its files to the running window; a wrong token is ignored
+gui_focus.py      files from a second start open (also after a dialog closes); the focus returns to the editor or the workspace list

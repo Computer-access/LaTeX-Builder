@@ -14,7 +14,6 @@ from . import indic
 from . import project as P
 from . import scripts
 from . import structure
-from . import texparse as T
 
 PART_RE = re.compile(r"\\(input|include|subfile)\s*\{([^{}]+)\}")
 TOKEN_RE = re.compile(r"\{\{(INPUT|INCLUDE|SUBFILE):(\d+)\}\}")

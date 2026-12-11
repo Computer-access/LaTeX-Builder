@@ -1,7 +1,14 @@
-# LaTeX Builder 2.5.1 (stand-alone)
+# LaTeX Builder 2.6.0 (stand-alone)
 
 An accessible editor, checker and builder for LaTeX documents, as an ordinary Windows program, for blind and sighted users.
 It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
+
+## Fixes after 2.6.0
+- One window: opening a .tex file from Explorer while LaTeX Builder runs opens it in the running window and brings that window to the front, instead of a second copy that offered to "recover" the unsaved work of the first one and overwrote its settings. `--new-window` still starts a second window.
+- Focus: coming back to LaTeX Builder (Alt+Tab, closing the PDF viewer or another program) puts the focus in the editor or the workspace list again, also after word wrap was switched or workspace buttons were hidden.
+- A build that ends while you work in another program no longer pops up the list of errors or the log over it, and "Still building" is not spoken there; F6 opens the list when you come back.
+- Alt+letters that were used twice in a dialog: Commands and keyboard shortcuts (Commands list, Change shortcut and Reset this command), Errors and Warnings (list and Explanation), Title Page (Insert and Institution), New Environment (Create and Colour).
+- Find, Find Previous and Find in Project with Match case off use a case-insensitive search that cannot shift the found place; jumping to a hit of Find in Project no longer asks about importing settings.
 
 ## What is new in 2.5.1
 - Clearer settings: the list of other languages leaves out the main language; the Extra preamble lines box says what belongs there; footnote and endnote sizes are named plainly; empty values explained for fake italic, the Word template and the references heading; margins say that Top, Bottom, Left and Right override All sides.
