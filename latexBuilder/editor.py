@@ -488,7 +488,13 @@ class EditorFrame(wx.Frame):
 		ov = self.plugin.cfg.get("shortcuts", {})
 		if key in ov:
 			return ov[key]
-		return self.defaults.get(key, "")
+		acc = self.defaults.get(key, "")
+		if acc and ov:
+			# a shortcut the user gave to another command wins over a default (defaults change between versions)
+			k = dialogs.accel_key(acc)
+			if k is not None and any(other != key and v and dialogs.accel_key(v) == k for other, v in ov.items()):
+				return ""
+		return acc
 
 	def set_shortcut(self, key, value):
 		"""value: new accelerator text, "" for none, None to restore the default."""
@@ -575,7 +581,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "Open &Recent...", self.on_recent, "Ctrl+Shift+F12", key="file:recent files and projects...")
 		self._item(m, t, "&Save", self.on_save, "Ctrl+S", doc=True)
 		self._item(m, t, "Save &As...", self.on_save_as, "Ctrl+Shift+S", doc=True)
-		self._item(m, t, "Save A&ll", self.on_save_all, "Ctrl+Alt+Shift+S", key="file:save all documents")
+		self._item(m, t, "Save A&ll", self.on_save_all, "Alt+Shift+S", key="file:save all documents")
 		self._item(m, t, "&Close", self.on_close_doc, "Ctrl+F4", key="file:close document", doc=True)
 		self._item(m, t, "Close All", self.on_close_all, key="file:close all documents")
 		m.AppendSeparator()
@@ -596,7 +602,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "Find &Next", lambda e: self.find_again(False), "F3", doc=True)
 		self._item(m, t, "Find Pre&vious", lambda e: self.find_again(True), "Shift+F3", doc=True)
 		self._item(m, t, "Repl&ace...", self.on_replace, "Ctrl+H", doc=True)
-		self._item(m, t, "Find in Pro&ject...", self.on_find_in_project, "Ctrl+Alt+Shift+F", key="edit:find in all project files...")
+		self._item(m, t, "Find in Pro&ject...", self.on_find_in_project, "Ctrl+Shift+F3", key="edit:find in all project files...")
 		self._item(m, t, "&Go to Line...", self.on_goto, "Ctrl+G", doc=True)
 		m.AppendSeparator()
 		self._item(m, t, "&Toggle Comment", self.on_toggle_comment, "Ctrl+5", key="edit:comment or uncomment lines (%)", doc=True)
@@ -630,7 +636,7 @@ class EditorFrame(wx.Frame):
 			insert.AppendSubMenu(sub, MENU_NAMES[cat])
 		insert.AppendSeparator()
 		self._item(insert, t, "&Environment...", self.on_insert_env, "Alt+Shift+B", key="edit:insert environment...", doc=True)
-		self._item(insert, t, "Ne&w Environment...", self.on_new_environment, "Ctrl+Alt+E", key="insert:new environment", doc=True)
+		self._item(insert, t, "Ne&w Environment...", self.on_new_environment, "Alt+Shift+V", key="insert:new environment", doc=True)
 		tp, ns = snippets.BY_KEY["titlepage"], snippets.BY_KEY["notesetup"]
 		self._item(insert, t, "&Title Page...", lambda e: self.act_titlepage(None), tp.shortcut, key="insert:titlepage", doc=True)
 		self._item(insert, t, "F&ootnote and Endnote Settings...", lambda e: self.act_notesetup(None), ns.shortcut, key="insert:notesetup", doc=True)
@@ -676,19 +682,19 @@ class EditorFrame(wx.Frame):
 
 		# ---- Project
 		m = wx.Menu(); t = "&Project"
-		self._item(m, t, "&New Project...", self.on_project_new, "Ctrl+Alt+O")
+		self._item(m, t, "&New Project...", self.on_project_new, "Alt+Shift+O")
 		self._item(m, t, "&Open Project...", self.on_project_open, "Ctrl+Shift+O", key="project:open project (its main .tex file)...")
-		self._item(m, t, "Open &Last Project", self.on_project_last, "Ctrl+Alt+L")
-		self._item(m, t, "&Close Project", self.on_project_close, "Ctrl+Alt+C")
+		self._item(m, t, "Open &Last Project", self.on_project_last, "Alt+Shift+L")
+		self._item(m, t, "&Close Project", self.on_project_close, "Alt+Shift+Q")
 		m.AppendSeparator()
-		self._item(m, t, "Set as &Main Document", self.on_project_use_current, "Ctrl+Alt+U", key="project:use this document as the project", doc=True)
-		self._item(m, t, "Open Main Doc&ument", self.on_project_open_main, "Ctrl+Alt+M", key="project:open project main file")
-		self._item(m, t, "Project &Files", lambda e: self.show_workspace() if self._need_project() else None, "Ctrl+Alt+F", key="project:project files (workspace)")
-		self._item(m, t, "Add Current &Document", self.on_project_add_current, "Ctrl+Alt+A", key="project:add this document to the project", doc=True)
+		self._item(m, t, "Set as &Main Document", self.on_project_use_current, "Alt+Shift+U", key="project:use this document as the project", doc=True)
+		self._item(m, t, "Open Main Doc&ument", self.on_project_open_main, "Alt+Shift+M", key="project:open project main file")
+		self._item(m, t, "Project &Files", lambda e: self.show_workspace() if self._need_project() else None, "Alt+Shift+F", key="project:project files (workspace)")
+		self._item(m, t, "Add Current &Document", self.on_project_add_current, "Alt+Shift+A", key="project:add this document to the project", doc=True)
 		self._item(m, t, "Add &Existing File...", self.on_project_add_existing, key="project:add existing file to the project...")
-		self._item(m, t, "Add Ne&w File...", self.on_project_new_part, "Ctrl+Alt+W", key="project:add new file to the project...")
+		self._item(m, t, "Add Ne&w File...", self.on_project_new_part, "Alt+Shift+W", key="project:add new file to the project...")
 		m.AppendSeparator()
-		self._item(m, t, "Document &Settings...", self.on_doc_settings, "Ctrl+Alt+P", key="project:document settings (preamble)...")
+		self._item(m, t, "Document &Settings...", self.on_doc_settings, "Alt+Shift+P", key="project:document settings (preamble)...")
 		self._item(m, t, "&Import Old Project (.texproj)...", self.on_convert_legacy, key="project:convert a latex builder 1 project (.texproj)...")
 		mb.Append(m, t)
 
@@ -717,7 +723,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "&Update Packages...", lambda e: self.update_all_packages(), key="tools:update all packages...")
 		self._item(m, t, "Check &Installation", self.on_installation, key="tools:check the installation (latex, pandoc, fonts)")
 		m.AppendSeparator()
-		self._item(m, t, "P&references...", self.on_global_preferences, "Ctrl+Alt+G")
+		self._item(m, t, "P&references...", self.on_global_preferences, "Alt+Shift+G")
 		mb.Append(m, t)
 
 		# ---- Help
@@ -2082,7 +2088,7 @@ class EditorFrame(wx.Frame):
 		if self.plugin.cfg.get("project_open", "main") == "main":
 			self.open_path(self.project.path, quiet=True)
 			if announce:
-				ui.message("Project %s opened, %d file(s). The main file is open. Ctrl+Alt+F lists the project files." % (self.project.name, n))
+				ui.message("Project %s opened, %d file(s). The main file is open. Alt+Shift+F lists the project files." % (self.project.name, n))
 		else:
 			self.show_workspace(announce=False)
 			if announce:

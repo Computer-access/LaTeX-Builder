@@ -276,14 +276,14 @@ def used_packages(text):
 USER_SHORTCUTS = {
 	"bold": "Ctrl+B", "itemize": "Ctrl+Shift+B", "center": "Ctrl+E", "chapter": "Ctrl+Shift+2", "cite": "Ctrl+Shift+X",
 	"description": "Ctrl+Shift+K", "emph": "Ctrl+Shift+I", "endnote": "Ctrl+Shift+E", "footnote": "Ctrl+Shift+F",
-	"notesetup": "Ctrl+Alt+N", "huge": "Ctrl+Shift+H", "hyperlink": "Ctrl+Shift+Y", "image": "Ctrl+Shift+P",
+	"notesetup": "Ctrl+Shift+F8", "huge": "Ctrl+Shift+H", "hyperlink": "Ctrl+Shift+Y", "image": "Ctrl+Shift+P",
 	"input": "Alt+Shift+I", "math_inline": "Ctrl+Shift+M", "italic": "Ctrl+I", "justify": "Ctrl+J", "packages": "Ctrl+Shift+U",
 	"label": "Ctrl+Shift+J", "Large": "Ctrl+Shift+/", "large": "Ctrl+Shift+.", "flushleft": "Ctrl+L", "linebreak": "Ctrl+\\",
-	"mono": "Ctrl+Shift+W", "item": "Ctrl+Shift+L", "newpage": "Alt+Shift+N", "noindent": "Ctrl+Alt+Shift+N",
+	"mono": "Ctrl+Shift+W", "item": "Ctrl+Shift+L", "newpage": "Alt+Shift+N", "noindent": "Alt+Shift+J",
 	"enumerate": "Ctrl+Shift+N", "paragraph": "Ctrl+4", "part": "Ctrl+Shift+1", "poem": "Ctrl+Shift+V",
 	"quote_text": "Ctrl+Shift+Q", "quote": "Ctrl+Shift+`", "ref": "Ctrl+Shift+R", "flushright": "Ctrl+R", "section": "Ctrl+1",
 	"smallcaps": "Ctrl+Shift+A", "small": "Ctrl+Shift+,", "subsection": "Ctrl+2", "subsubsection": "Ctrl+3",
-	"symbols": "Ctrl+Shift+G", "toc": "Alt+Shift+T", "table": "Ctrl+Shift+T", "titlepage": "Ctrl+Alt+Shift+I", "underline": "Ctrl+U",
+	"symbols": "Ctrl+Shift+G", "toc": "Alt+Shift+T", "table": "Ctrl+Shift+T", "titlepage": "Alt+Shift+H", "underline": "Ctrl+U",
 }
 
 for _s in SNIPPETS:
