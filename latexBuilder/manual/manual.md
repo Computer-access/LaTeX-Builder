@@ -26,6 +26,8 @@ LaTeX Builder is an accessible place to read, write, check and build LaTeX docum
 
 Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe. Settings, shortcuts, logs and recovery copies are kept in %APPDATA%\LaTeXBuilder. Tools, Check Installation lists the programs and fonts that were found.
 
+LaTeX Builder runs in one window. When it is already open and you open a .tex file from Explorer (Enter or Open with), the file opens in that window, which comes to the front; when a dialog of LaTeX Builder is open, the file opens as soon as you close the dialog. For a second window, start LaTeXBuilder.exe --new-window.
+
 ## 3. The two most useful keys
 
 - **Control+Shift+C** opens the list of all commands with their shortcuts. Type part of a name, such as footnote or build, press Down arrow and Enter to run it. You never need to remember a shortcut.
@@ -47,14 +49,14 @@ When no document is open, the window shows the workspace instead of an empty edi
 
 ### 4.2 Documents
 
-- **Control+N** new, **Control+O** open, **Control+S** save, **Control+Shift+S** save as, **Control+Alt+Shift+S** save all, **Control+F4** close, File, Close all documents.
+- **Control+N** new, **Control+O** open, **Control+S** save, **Control+Shift+S** save as, **Alt+Shift+S** save all, **Control+F4** close, File, Close all documents.
 - **Control+Tab** and **Control+Shift+Tab** next and previous document, **Control+Shift+D** list of open documents, **Control+Shift+F12** recent files and projects.
 - Files are read as UTF-8 (with a fallback for older encodings) and always saved as UTF-8.
 - The cursor position of every file is remembered. In Tools, Preferences, Files you can also reopen the files and project of the last session.
 
 ### 4.3 Finding and replacing
 
-**Control+F** find, **F3** and **Shift+F3** next and previous, **Control+H** replace, **Control+G** go to line, **Control+Alt+Shift+F** find in all files of the project; the list of places shows file, line and text, and Enter goes there.
+**Control+F** find, **F3** and **Shift+F3** next and previous, **Control+H** replace, **Control+G** go to line, **Control+Shift+F3** find in all files of the project; the list of places shows file, line and text, and Enter goes there.
 
 ### 4.4 Editing tools
 
@@ -88,11 +90,11 @@ All insert commands are in the Insert menu, grouped by purpose.
 - Footnote **Control+Shift+F**, endnote **Control+Shift+E**, print the endnotes here, margin note.
 - Poem (**Control+Shift+V**): select plain lines with blank lines between stanzas; they become a verse.
 - Header and footer: left, centre and right text of the header and footer, chosen from a list (page number, page x of y, chapter name, title, author, date) or typed.
-- Footnote and Endnote Settings (**Control+Alt+N**) opens Document Settings on the Footnotes tab: numbering, style, size, font, layout, and on the Endnotes tab the endnote heading.
+- Footnote and Endnote Settings (**Control+Shift+F8**) opens Document Settings on the Footnotes tab: numbering, style, size, font, layout, and on the Endnotes tab the endnote heading.
 
 ### 5.4 Document sections, title pages
 
-Table of contents (**Alt+Shift+T**), lists of figures and tables, new page (**Alt+Shift+N**), clear page, appendix, landscape pages, vertical space, line spacing, comment, and include a file (inserted with a path relative to the main file). Title Page (**Control+Alt+Shift+I**): title, author and date on one tab, the design on the other (standard, centred, book cover, thesis, minimal, boxed, with subtitle, institution, department, extra lines and logo).
+Table of contents (**Alt+Shift+T**), lists of figures and tables, new page (**Alt+Shift+N**), clear page, appendix, landscape pages, vertical space, line spacing, comment, and include a file (inserted with a path relative to the main file). Title Page (**Alt+Shift+H**): title, author and date on one tab, the design on the other (standard, centred, book cover, thesis, minimal, boxed, with subtitle, institution, department, extra lines and logo).
 
 ### 5.5 References, citations, tables, pictures, mathematics
 
@@ -106,7 +108,7 @@ Boxes for lengths are lists you can open with Alt+Down or type into. Buttons tha
 
 ### 5.6 Environments of your own
 
-Insert, New Environment (**Control+Alt+E**) makes an environment for text that needs its own look, for example a note, a verse block in another font, a numbered rule or a coloured box. The tabs:
+Insert, New Environment (**Alt+Shift+V**) makes an environment for text that needs its own look, for example a note, a verse block in another font, a numbered rule or a coloured box. The tabs:
 
 - **Environment:** the name (letters only), the kind, a title word shown at the start, whether a title is asked each time, and whether to insert it at the cursor now.
 - **Format:** style, size, alignment, indent, space above and below, line spacing, colour, and a font with its script.
@@ -132,18 +134,18 @@ A project is its main .tex file, the one with \documentclass and \begin{document
 ### 7.2 Opening and closing
 
 - **Project, Open project** (**Control+Shift+O**): choose the main file. If you choose a part file, LaTeX Builder finds the main file that brings it in and offers to open that.
-- **Set as Main Document** (**Control+Alt+U**), **Open Last Project** (**Control+Alt+L**), **Open Main Document** (**Control+Alt+M**).
-- **Project files** (**Control+Alt+F**) shows the workspace with the files of the project.
-- **Close project** (**Control+Alt+C**) asks whether to close the open files of the project too.
+- **Set as Main Document** (**Alt+Shift+U**), **Open Last Project** (**Alt+Shift+L**), **Open Main Document** (**Alt+Shift+M**).
+- **Project files** (**Alt+Shift+F**) shows the workspace with the files of the project.
+- **Close project** (**Alt+Shift+Q**) asks whether to close the open files of the project too.
 - In Tools, Preferences, General you choose whether opening a project opens its main file or shows its files.
 
 ### 7.3 New project and new parts
 
-**Project, New Project** (**Control+Alt+O**) first asks for a template (section 7.6), then opens one window with tabs: the project name and folder (a new folder named after the project can be made), whether to start with a separate file for the first chapter or section, and all document settings. The main file is named after the project. It stays short: the document class, \input{Macros/Macros}, the title, author and date. Everything else that Document Settings write (fonts, language, digits, page, packages, notes) is kept in **Macros/Macros.tex**, so the main file stays free for your own work. **Add New File** (**Control+Alt+W**) creates a file such as chapters/chapter2.tex with an optional heading and adds \input{chapters/chapter2} to the main file after the last part. **Add Current Document** (**Control+Alt+A**) and **Add Existing File** do the same for existing files.
+**Project, New Project** (**Alt+Shift+O**) first asks for a template (section 7.6), then opens one window with tabs: the project name and folder (a new folder named after the project can be made), whether to start with a separate file for the first chapter or section, and all document settings. The main file is named after the project. It stays short: the document class, \input{Macros/Macros}, the title, author and date. Everything else that Document Settings write (fonts, language, digits, page, packages, notes) is kept in **Macros/Macros.tex**, so the main file stays free for your own work. **Add New File** (**Alt+Shift+W**) creates a file such as chapters/chapter2.tex with an optional heading and adds \input{chapters/chapter2} to the main file after the last part. **Add Current Document** (**Alt+Shift+A**) and **Add Existing File** do the same for existing files.
 
 ### 7.4 Document Settings
 
-**Project, Document Settings** (**Control+Alt+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a book is made:
+**Project, Document Settings** (**Alt+Shift+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a book is made:
 
 1. **Document:** the document class (book and report have chapters), two-sided printing, the table of contents.
 2. **Title:** title, subtitle, author, institution or publisher, department or series, date, whether the title is printed, then the design of the title page, extra lines and logo.
@@ -188,7 +190,7 @@ Modified documents are saved. The main file is compiled in its own folder, so yo
 
 The engine is chosen automatically unless you choose one: a % !TEX program line, Lua code, fontspec or polyglossia, and Indian text all lead to the right engine.
 
-Tones: a short one at the start, a high one for success, a middle one when the PDF was made but with errors, a low one for failure. Still building is announced every 15 seconds.
+Tones: a short one at the start, a high one for success, a middle one when the PDF was made but with errors, a low one for failure. Still building is announced every 15 seconds while LaTeX Builder is the active window, so that it does not interrupt your screen reader in other programs. When a build fails while you are in another program, the list of errors does not open by itself; press F6 when you come back.
 
 ### 8.3 When there are errors
 
@@ -210,7 +212,7 @@ XeLaTeX joins the letters of Indian scripts correctly only when the font is load
 
 ### 9.1 Setting up a book in an Indian language
 
-Everything for Indian languages is in **Project, Document Settings** (**Control+Alt+P**), on the Language and Fonts tabs. A new project and a new document from a template have the same tabs.
+Everything for Indian languages is in **Project, Document Settings** (**Alt+Shift+P**), on the Language and Fonts tabs. A new project and a new document from a template have the same tabs.
 
 **Language tab:**
 
@@ -268,7 +270,7 @@ The buttons:
 
 ## 12. Preferences
 
-**Tools, Preferences** (**Control+Alt+G**) holds the settings of the program itself, the same for every document. The settings of a document (language, fonts, page and so on) are in Project, Document Settings. The tabs:
+**Tools, Preferences** (**Alt+Shift+G**) holds the settings of the program itself, the same for every document. The settings of a document (language, fonts, page and so on) are in Project, Document Settings. The tabs:
 
 - **General:** what opening a project does, remembering the cursor, reopening the last session, the safety copy interval.
 - **Editor:** word wrap, font, size, colours.
@@ -322,7 +324,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 - Open Recent...: **Ctrl+Shift+F12**
 - Save: **Ctrl+S**
 - Save As...: **Ctrl+Shift+S**
-- Save All: **Ctrl+Alt+Shift+S**
+- Save All: **Alt+Shift+S**
 - Close: **Ctrl+F4**
 - Next Document: **Ctrl+Tab**
 - Previous Document: **Ctrl+Shift+Tab**
@@ -338,7 +340,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 - Find Next: **F3**
 - Find Previous: **Shift+F3**
 - Replace...: **Ctrl+H**
-- Find in Project...: **Ctrl+Alt+Shift+F**
+- Find in Project...: **Ctrl+Shift+F3**
 - Go to Line...: **Ctrl+G**
 - Toggle Comment: **Ctrl+5**
 - Indent: **Alt+Shift+Right**
@@ -379,7 +381,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 - Centred: **Ctrl+E**
 - Right Aligned: **Ctrl+R**
 - Justified: **Ctrl+J**
-- No Indent: **Ctrl+Alt+Shift+N**
+- No Indent: **Alt+Shift+J**
 
 ### Insert Lists and Quotations
 
@@ -423,9 +425,9 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 ### Insert
 
 - Environment...: **Alt+Shift+B**
-- New Environment...: **Ctrl+Alt+E**
-- Title Page...: **Ctrl+Alt+Shift+I**
-- Footnote and Endnote Settings...: **Ctrl+Alt+N**
+- New Environment...: **Alt+Shift+V**
+- Title Page...: **Alt+Shift+H**
+- Footnote and Endnote Settings...: **Ctrl+Shift+F8**
 
 ### Navigate
 
@@ -451,16 +453,16 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 
 ### Project
 
-- New Project...: **Ctrl+Alt+O**
+- New Project...: **Alt+Shift+O**
 - Open Project...: **Ctrl+Shift+O**
-- Open Last Project: **Ctrl+Alt+L**
-- Close Project: **Ctrl+Alt+C**
-- Set as Main Document: **Ctrl+Alt+U**
-- Open Main Document: **Ctrl+Alt+M**
-- Project Files: **Ctrl+Alt+F**
-- Add Current Document: **Ctrl+Alt+A**
-- Add New File...: **Ctrl+Alt+W**
-- Document Settings...: **Ctrl+Alt+P**
+- Open Last Project: **Alt+Shift+L**
+- Close Project: **Alt+Shift+Q**
+- Set as Main Document: **Alt+Shift+U**
+- Open Main Document: **Alt+Shift+M**
+- Project Files: **Alt+Shift+F**
+- Add Current Document: **Alt+Shift+A**
+- Add New File...: **Alt+Shift+W**
+- Document Settings...: **Alt+Shift+P**
 
 ### Build
 
@@ -479,7 +481,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 ### Tools
 
 - Package Manager...: **Ctrl+Shift+U**
-- Preferences...: **Ctrl+Alt+G**
+- Preferences...: **Alt+Shift+G**
 
 ### Help
 

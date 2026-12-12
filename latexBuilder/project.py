@@ -724,12 +724,6 @@ def new_settings_path(main_path, read=None):
 	return resolve_tex(base, "Macros/Settings-%d" % os.getpid())
 
 
-def input_name(main_path, path):
-	"""The name to write in \\input{...} in the main file for ``path`` (relative, forward slashes, no .tex)."""
-	rel = os.path.relpath(path, os.path.dirname(os.path.abspath(main_path))).replace("\\", "/")
-	return rel[:-4] if rel.lower().endswith(".tex") else rel
-
-
 def settings_input_name(main_path, pre, settings_path):
 	"""The name written in the \\input that brings in ``settings_path``, or None."""
 	base = os.path.dirname(os.path.abspath(main_path))

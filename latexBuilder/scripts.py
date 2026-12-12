@@ -4,7 +4,6 @@ the font setup that XeLaTeX needs. XeLaTeX shapes conjuncts correctly only when 
 with the right Script= option, so a document with Kannada and Devanagari text needs one font family
 per script and an automatic switch between them. No wx imports."""
 
-import os
 import re
 import subprocess
 import sys
@@ -323,23 +322,6 @@ def _digit_case(script):
 	zero = DIGIT_ZERO[script]
 	parts = ["\\ifx%d#1%s\\else" % (k, chr(zero + k)) for k in range(10)]
 	return "".join(parts) + "#1" + "\\fi" * 10
-
-
-def native_digits_code(script):
-	"""Preamble lines that print every \\arabic number (pages, chapters, sections, footnotes, lists,
-	equations) in the digits of ``script``. Fully expandable, so it also works in the table of contents,
-	references, PDF bookmarks and headers. Returns [] for scripts without digits."""
-	if script not in DIGIT_ZERO:
-		return []
-	return [
-		"\\makeatletter",
-		"%% page, section, footnote and list numbers in %s digits" % script,
-		"\\def\\lb@stop{\\lb@stop}",
-		"\\def\\lb@digits#1{\\ifx\\lb@stop#1\\else\\lb@onedigit{#1}\\expandafter\\lb@digits\\fi}",
-		"\\def\\lb@onedigit#1{%s}" % _digit_case(script),
-		"\\def\\@arabic#1{\\expandafter\\lb@digits\\number#1\\lb@stop}",
-		"\\makeatother",
-	]
 
 
 # the digit packages of polyglossia (script -> package) and the digit command of every script

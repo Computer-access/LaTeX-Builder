@@ -241,6 +241,8 @@ class EditorFrame(wx.Frame):
 		self.ws_visible = True
 		self._wrap_applied = bool(plugin.cfg.get("word_wrap", True))
 		self._positions_dirty = False
+		self._pending_open = []
+		self._pending_note = False
 		self.workspace = Workspace(self)
 		self.tc = self._create_tc()
 		sizer = wx.BoxSizer(wx.VERTICAL)
@@ -250,6 +252,7 @@ class EditorFrame(wx.Frame):
 		self.tc.Hide()
 		self._build_menus()
 		self.Bind(wx.EVT_CLOSE, self._on_close)
+		self.Bind(wx.EVT_ACTIVATE, self._on_activate)
 		self._start_timer()
 		self.CentreOnScreen()
 		self.workspace.refresh()
@@ -260,7 +263,8 @@ class EditorFrame(wx.Frame):
 		if not self.plugin.cfg.get("word_wrap", True):
 			style |= wx.HSCROLL  # a horizontal scroll bar switches wrapping off
 		tc = wx.TextCtrl(self, style=style)
-		tc.SetMaxLength(0)
+		if sys.platform == "win32":
+			tc.SetMaxLength(0)  # no 64 KB limit in the rich edit control
 		tc.Bind(wx.EVT_TEXT, self._on_text)
 		return tc
 
@@ -300,6 +304,84 @@ class EditorFrame(wx.Frame):
 			self.workspace.list.SetFocus()
 		else:
 			self.tc.SetFocus()
+
+	# ------------------------------------------------------------------ keeping the focus
+	def _on_activate(self, evt):
+		"""Coming back to the window (Alt+Tab, closing the PDF viewer or another program): the keyboard
+		focus must be in the editor or the workspace list, not on the bare window or a hidden control."""
+		evt.Skip()
+		if evt.GetActive():
+			wx.CallAfter(self._restore_focus)
+
+	def _restore_focus(self):
+		try:
+			if not self or not self.IsActive() or not self.IsEnabled():
+				return
+			f = wx.Window.FindFocus()
+			w = f
+			while w is not None:
+				if w is self:
+					if f is not self and f.IsShownOnScreen():
+						return  # already in a visible control of this window
+					break
+				if isinstance(w, wx.TopLevelWindow):
+					return  # a dialog of ours has it
+				w = w.GetParent()
+			self.focus_main()
+		except RuntimeError:
+			pass  # the window is being closed
+
+	def _bring_to_front(self):
+		target = self
+		for w in wx.GetTopLevelWindows():
+			if isinstance(w, wx.Dialog) and w.IsShown() and w.IsModal():
+				target = w
+		try:
+			if self.IsIconized():
+				self.Iconize(False)
+			self.Show()
+			target.Raise()
+			if sys.platform == "win32":
+				import ctypes
+				ctypes.windll.user32.SetForegroundWindow(target.GetHandle())
+		except Exception:
+			logger.exc("could not bring the window to the front")
+
+	def open_from_elsewhere(self, paths):
+		"""Files from a second start of the program (for example Open with in Explorer): open them here."""
+		if not self:
+			return
+		logger.log("files from a second start: %s" % ", ".join(paths))
+		self._pending_open.extend(paths)
+		self._bring_to_front()
+		if not paths:
+			if self.IsEnabled():
+				self.focus_main()
+			ui.message("LaTeX Builder is already open")
+			return
+		self._open_pending()
+
+	def _open_pending(self):
+		if not self or not self._pending_open:
+			return
+		if not self.IsEnabled():
+			# a dialog of this window is open: the files open when it is closed
+			if not self._pending_note:
+				self._pending_note = True
+				ui.message("A dialog of LaTeX Builder is open. %s opens when you close it." % os.path.basename(self._pending_open[0]))
+			wx.CallLater(700, self._open_pending)
+			return
+		self._pending_note = False
+		paths, self._pending_open = self._pending_open, []
+		for p in paths:
+			try:
+				if p.lower().endswith(".texproj"):
+					self.load_legacy(p)
+				else:
+					self.open_path(p)
+			except Exception:
+				logger.exc("could not open %s" % p)
+		self.focus_main()
 
 	# ------------------------------------------------------------------ workspace and editor
 	def show_workspace(self, announce=True, select=None):
@@ -406,7 +488,13 @@ class EditorFrame(wx.Frame):
 		ov = self.plugin.cfg.get("shortcuts", {})
 		if key in ov:
 			return ov[key]
-		return self.defaults.get(key, "")
+		acc = self.defaults.get(key, "")
+		if acc and ov:
+			# a shortcut the user gave to another command wins over a default (defaults change between versions)
+			k = dialogs.accel_key(acc)
+			if k is not None and any(other != key and v and dialogs.accel_key(v) == k for other, v in ov.items()):
+				return ""
+		return acc
 
 	def set_shortcut(self, key, value):
 		"""value: new accelerator text, "" for none, None to restore the default."""
@@ -493,7 +581,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "Open &Recent...", self.on_recent, "Ctrl+Shift+F12", key="file:recent files and projects...")
 		self._item(m, t, "&Save", self.on_save, "Ctrl+S", doc=True)
 		self._item(m, t, "Save &As...", self.on_save_as, "Ctrl+Shift+S", doc=True)
-		self._item(m, t, "Save A&ll", self.on_save_all, "Ctrl+Alt+Shift+S", key="file:save all documents")
+		self._item(m, t, "Save A&ll", self.on_save_all, "Alt+Shift+S", key="file:save all documents")
 		self._item(m, t, "&Close", self.on_close_doc, "Ctrl+F4", key="file:close document", doc=True)
 		self._item(m, t, "Close All", self.on_close_all, key="file:close all documents")
 		m.AppendSeparator()
@@ -514,7 +602,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "Find &Next", lambda e: self.find_again(False), "F3", doc=True)
 		self._item(m, t, "Find Pre&vious", lambda e: self.find_again(True), "Shift+F3", doc=True)
 		self._item(m, t, "Repl&ace...", self.on_replace, "Ctrl+H", doc=True)
-		self._item(m, t, "Find in Pro&ject...", self.on_find_in_project, "Ctrl+Alt+Shift+F", key="edit:find in all project files...")
+		self._item(m, t, "Find in Pro&ject...", self.on_find_in_project, "Ctrl+Shift+F3", key="edit:find in all project files...")
 		self._item(m, t, "&Go to Line...", self.on_goto, "Ctrl+G", doc=True)
 		m.AppendSeparator()
 		self._item(m, t, "&Toggle Comment", self.on_toggle_comment, "Ctrl+5", key="edit:comment or uncomment lines (%)", doc=True)
@@ -548,7 +636,7 @@ class EditorFrame(wx.Frame):
 			insert.AppendSubMenu(sub, MENU_NAMES[cat])
 		insert.AppendSeparator()
 		self._item(insert, t, "&Environment...", self.on_insert_env, "Alt+Shift+B", key="edit:insert environment...", doc=True)
-		self._item(insert, t, "Ne&w Environment...", self.on_new_environment, "Ctrl+Alt+E", key="insert:new environment", doc=True)
+		self._item(insert, t, "Ne&w Environment...", self.on_new_environment, "Alt+Shift+V", key="insert:new environment", doc=True)
 		tp, ns = snippets.BY_KEY["titlepage"], snippets.BY_KEY["notesetup"]
 		self._item(insert, t, "&Title Page...", lambda e: self.act_titlepage(None), tp.shortcut, key="insert:titlepage", doc=True)
 		self._item(insert, t, "F&ootnote and Endnote Settings...", lambda e: self.act_notesetup(None), ns.shortcut, key="insert:notesetup", doc=True)
@@ -594,19 +682,19 @@ class EditorFrame(wx.Frame):
 
 		# ---- Project
 		m = wx.Menu(); t = "&Project"
-		self._item(m, t, "&New Project...", self.on_project_new, "Ctrl+Alt+O")
+		self._item(m, t, "&New Project...", self.on_project_new, "Alt+Shift+O")
 		self._item(m, t, "&Open Project...", self.on_project_open, "Ctrl+Shift+O", key="project:open project (its main .tex file)...")
-		self._item(m, t, "Open &Last Project", self.on_project_last, "Ctrl+Alt+L")
-		self._item(m, t, "&Close Project", self.on_project_close, "Ctrl+Alt+C")
+		self._item(m, t, "Open &Last Project", self.on_project_last, "Alt+Shift+L")
+		self._item(m, t, "&Close Project", self.on_project_close, "Alt+Shift+Q")
 		m.AppendSeparator()
-		self._item(m, t, "Set as &Main Document", self.on_project_use_current, "Ctrl+Alt+U", key="project:use this document as the project", doc=True)
-		self._item(m, t, "Open Main Doc&ument", self.on_project_open_main, "Ctrl+Alt+M", key="project:open project main file")
-		self._item(m, t, "Project &Files", lambda e: self.show_workspace() if self._need_project() else None, "Ctrl+Alt+F", key="project:project files (workspace)")
-		self._item(m, t, "Add Current &Document", self.on_project_add_current, "Ctrl+Alt+A", key="project:add this document to the project", doc=True)
+		self._item(m, t, "Set as &Main Document", self.on_project_use_current, "Alt+Shift+U", key="project:use this document as the project", doc=True)
+		self._item(m, t, "Open Main Doc&ument", self.on_project_open_main, "Alt+Shift+M", key="project:open project main file")
+		self._item(m, t, "Project &Files", lambda e: self.show_workspace() if self._need_project() else None, "Alt+Shift+F", key="project:project files (workspace)")
+		self._item(m, t, "Add Current &Document", self.on_project_add_current, "Alt+Shift+A", key="project:add this document to the project", doc=True)
 		self._item(m, t, "Add &Existing File...", self.on_project_add_existing, key="project:add existing file to the project...")
-		self._item(m, t, "Add Ne&w File...", self.on_project_new_part, "Ctrl+Alt+W", key="project:add new file to the project...")
+		self._item(m, t, "Add Ne&w File...", self.on_project_new_part, "Alt+Shift+W", key="project:add new file to the project...")
 		m.AppendSeparator()
-		self._item(m, t, "Document &Settings...", self.on_doc_settings, "Ctrl+Alt+P", key="project:document settings (preamble)...")
+		self._item(m, t, "Document &Settings...", self.on_doc_settings, "Alt+Shift+P", key="project:document settings (preamble)...")
 		self._item(m, t, "&Import Old Project (.texproj)...", self.on_convert_legacy, key="project:convert a latex builder 1 project (.texproj)...")
 		mb.Append(m, t)
 
@@ -635,7 +723,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "&Update Packages...", lambda e: self.update_all_packages(), key="tools:update all packages...")
 		self._item(m, t, "Check &Installation", self.on_installation, key="tools:check the installation (latex, pandoc, fonts)")
 		m.AppendSeparator()
-		self._item(m, t, "P&references...", self.on_global_preferences, "Ctrl+Alt+G")
+		self._item(m, t, "P&references...", self.on_global_preferences, "Alt+Shift+G")
 		mb.Append(m, t)
 
 		# ---- Help
@@ -1881,23 +1969,26 @@ class EditorFrame(wx.Frame):
 		if not needle:
 			ui.message("Nothing to search for. Press Control F first.")
 			return
-		hay, nd = (text, needle) if self.find_case else (text.lower(), needle.lower())
+		# a regular expression, not lower(): lower() can change the length of some letters and shift the place found
+		rx = re.compile(re.escape(needle), 0 if self.find_case else re.I)
 		a, b = self._sel_idx()
 		wrapped = False
 		if backwards:
-			i = hay.rfind(nd, 0, a)
-			if i < 0:
-				i = hay.rfind(nd)
-				wrapped = i >= 0
+			found = [m for m in rx.finditer(text) if m.start() < a]
+			if not found:
+				found = list(rx.finditer(text))
+				wrapped = bool(found)
+			m = found[-1] if found else None
 		else:
-			i = hay.find(nd, b)
-			if i < 0:
-				i = hay.find(nd)
-				wrapped = i >= 0
-		if i < 0:
+			m = rx.search(text, b)
+			if m is None:
+				m = rx.search(text)
+				wrapped = m is not None
+		if m is None:
 			ui.message("Not found: %s" % needle)
 			return
-		self._set_sel_idx(i, i + len(needle))
+		i = m.start()
+		self._set_sel_idx(i, m.end())
 		line = text.count("\n", 0, i)
 		ln = text.split("\n")[line]
 		ui.message(("Search wrapped. " if wrapped else "") + "Line %d: %s" % (line + 1, ln.strip()))
@@ -1957,7 +2048,7 @@ class EditorFrame(wx.Frame):
 		if v is None or not v["t"]:
 			return
 		self.find_text, self.find_case = v["t"], v["case"]
-		needle = v["t"] if v["case"] else v["t"].lower()
+		rx = re.compile(re.escape(v["t"]), 0 if v["case"] else re.I)
 		hits = []
 		for p in files:
 			try:
@@ -1965,20 +2056,19 @@ class EditorFrame(wx.Frame):
 			except (IOError, OSError):
 				continue
 			for i, ln in enumerate(text.split("\n")):
-				hay = ln if v["case"] else ln.lower()
-				col = hay.find(needle)
-				if col >= 0:
-					hits.append(("%s line %d: %s" % (os.path.basename(p), i + 1, ln.strip()[:120]), (p, i, col)))
+				m = rx.search(ln)
+				if m:
+					hits.append(("%s line %d: %s" % (os.path.basename(p), i + 1, ln.strip()[:120]), (p, i, m.start(), m.end() - m.start())))
 		if not hits:
 			ui.message("Not found in %d file(s)" % len(files))
 			return
 		r = dialogs.choose(self, "%d place(s) in %d file(s)" % (len(hits), len(files)), hits, prompt="&Filter:", ok_label="&Go to")
 		if r is None:
 			return
-		p, i, col = r
-		self.open_path(p)
+		p, i, col, length = r
+		self.open_path(p, quiet=True)
 		start = self._line_start(self._text(), i) + col
-		self._set_sel_idx(start, start + len(v["t"]))
+		self._set_sel_idx(start, start + length)
 		ui.message("%s line %d" % (os.path.basename(p), i + 1))
 
 	# ------------------------------------------------------------------ projects
@@ -1998,7 +2088,7 @@ class EditorFrame(wx.Frame):
 		if self.plugin.cfg.get("project_open", "main") == "main":
 			self.open_path(self.project.path, quiet=True)
 			if announce:
-				ui.message("Project %s opened, %d file(s). The main file is open. Ctrl+Alt+F lists the project files." % (self.project.name, n))
+				ui.message("Project %s opened, %d file(s). The main file is open. Alt+Shift+F lists the project files." % (self.project.name, n))
 		else:
 			self.show_workspace(announce=False)
 			if announce:
@@ -2456,7 +2546,8 @@ class EditorFrame(wx.Frame):
 
 	def _still_building(self):
 		if self.building:
-			if self.plugin.cfg.get("reminders", True):
+			# only while this window is in front: the reminder would interrupt the screen reader in other programs
+			if self.plugin.cfg.get("reminders", True) and self.IsActive():
 				ui.message("Still building")
 			self._tick = wx.CallLater(15000, self._still_building)
 
@@ -2497,12 +2588,17 @@ class EditorFrame(wx.Frame):
 		msg = res.message
 		for n in res.notes:
 			msg += " " + n
+		# open the list only while the user is in this window; a dialog must not jump up over another program
+		here = self.IsActive() and self.IsEnabled()
 		if errs:
-			msg += " First: %s. The list of errors and warnings is opening." % errs[0].describe(*self._issue_where(errs[0]))
+			msg += " First: %s. %s" % (errs[0].describe(*self._issue_where(errs[0])),
+				"The list of errors and warnings is opening." if here else "Press F6 for the list of errors and warnings.")
+		elif res.log and not here:
+			msg += " Shift+F6 shows the build log."
 		ui.message(msg)
-		if errs:
+		if errs and here:
 			wx.CallAfter(self.cmd_errors)
-		elif res.log:
+		elif res.log and here:
 			wx.CallAfter(self.cmd_log)
 
 	def open_output(self):

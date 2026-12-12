@@ -11,11 +11,9 @@ and which options were used is part of the build log. No wx imports.
 
 import os
 import re
-import shutil
 import zipfile
 
 from . import lint
-from . import logparse
 from . import project as projmod
 from . import scripts
 

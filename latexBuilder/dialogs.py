@@ -22,6 +22,8 @@ def focus_dialog(dlg, widget=None, speak=None):
 	"""Make sure a dialog opened from a callback really gets keyboard focus and is announced."""
 	def go():
 		try:
+			if not dlg or not dlg.IsShown():
+				return  # closed before the delay ran out
 			dlg.Raise()
 			try:
 				import winUser
@@ -37,6 +39,27 @@ def focus_dialog(dlg, widget=None, speak=None):
 	wx.CallLater(250, go)
 
 
+def unique_mnemonic(label, used):
+	"""``label`` with an Alt+letter that is not in ``used`` (a set of lower-case letters, updated).
+
+	When its own letter is taken, another letter of the label is used, the first letter of a word first;
+	when every letter is taken, the label gets none."""
+	m = re.search(r"&(\w)", label)
+	if not m:
+		return label
+	ch = m.group(1).lower()
+	if ch not in used:
+		used.add(ch)
+		return label
+	plain = label.replace("&" + m.group(1), m.group(1), 1)
+	cands = [x.start() for x in re.finditer(r"\b[A-Za-z]", plain)] + [i for i, c in enumerate(plain) if c.isascii() and c.isalpha()]
+	pick = next((i for i in cands if plain[i].lower() not in used), None)
+	if pick is None:
+		return plain
+	used.add(plain[pick].lower())
+	return plain[:pick] + "&" + plain[pick:]
+
+
 class FormDialog(wx.Dialog):
 	"""Generic label + control form.
 
@@ -49,14 +72,7 @@ class FormDialog(wx.Dialog):
 
 		def uniq(label):
 			"""Keep each Alt+letter mnemonic only once in a dialog."""
-			m = re.search(r"&(\w)", label)
-			if not m:
-				return label
-			ch = m.group(1).lower()
-			if ch in used:
-				return label.replace("&" + m.group(1), m.group(1), 1)
-			used.add(ch)
-			return label
+			return unique_mnemonic(label, used)
 
 		fields = [dict(f, label=uniq(f["label"]), **({"button": (uniq(f["button"][0]), f["button"][1])} if f.get("button") else {})) for f in fields]
 		self.fields = fields
@@ -423,18 +439,16 @@ THEMES = [
 
 # ------------------------------------------------------------------ tabbed forms
 
-def _uniq_factory():
+def _uniq_factory(reserved=()):
+	"""Mnemonics for one tab; ``reserved`` labels (such as the OK button) keep theirs."""
 	used = set()
+	for r in reserved:
+		m = re.search(r"&(\w)", r or "")
+		if m:
+			used.add(m.group(1).lower())
 
 	def uniq(label):
-		m = re.search(r"&(\w)", label)
-		if not m:
-			return label
-		ch = m.group(1).lower()
-		if ch in used:
-			return label.replace("&" + m.group(1), m.group(1), 1)
-		used.add(ch)
-		return label
+		return unique_mnemonic(label, used)
 	return uniq
 
 
@@ -454,7 +468,7 @@ class TabbedFormDialog(wx.Dialog):
 			page = wx.ScrolledWindow(self.book, style=wx.TAB_TRAVERSAL | wx.VSCROLL)
 			page.SetScrollRate(0, 20)
 			ps = wx.BoxSizer(wx.VERTICAL)
-			uniq = _uniq_factory()
+			uniq = _uniq_factory([ok_label])
 			first = None
 			for f in fields:
 				f = dict(f, label=uniq(f.get("label", "")))
@@ -1277,7 +1291,7 @@ class ProblemsDialog(wx.Dialog):
 		main.Add(wx.StaticText(self, label="&Errors and warnings:"), 0, wx.LEFT | wx.RIGHT, 6)
 		self.list = wx.ListBox(self, size=(760, 220))
 		main.Add(self.list, 1, wx.EXPAND | wx.ALL, 6)
-		main.Add(wx.StaticText(self, label="&Explanation:"), 0, wx.LEFT | wx.RIGHT, 6)
+		main.Add(wx.StaticText(self, label="E&xplanation:"), 0, wx.LEFT | wx.RIGHT, 6)
 		self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, size=(760, 150))
 		main.Add(self.text, 1, wx.EXPAND | wx.ALL, 6)
 		row = wx.BoxSizer(wx.HORIZONTAL)
@@ -1468,14 +1482,14 @@ class CommandsDialog(wx.Dialog):
 		main.Add(wx.StaticText(self, label="&Filter (type part of a command name or a shortcut):"), 0, wx.ALL, 6)
 		self.filter = wx.TextCtrl(self)
 		main.Add(self.filter, 0, wx.EXPAND | wx.ALL, 6)
-		main.Add(wx.StaticText(self, label="&Commands and their shortcuts:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+		main.Add(wx.StaticText(self, label="Comman&ds and their shortcuts:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
 		self.list = wx.ListBox(self, size=(720, 320))
 		main.Add(self.list, 1, wx.EXPAND | wx.ALL, 6)
 		grid = wx.GridSizer(0, 3, 4, 4)
 		specs = []
 		if allow_run:
 			specs.append(("&Run command", self.on_run))
-		specs += [("&Change shortcut...", self.on_change), ("Re&move shortcut", self.on_remove), ("Reset this &command", self.on_reset), ("Reset &all to defaults", self.on_reset_all)]
+		specs += [("&Change shortcut...", self.on_change), ("Re&move shortcut", self.on_remove), ("Reset &this command", self.on_reset), ("Reset &all to defaults", self.on_reset_all)]
 		self.run_button = None
 		for label, handler in specs:
 			b = wx.Button(self, label=label)
