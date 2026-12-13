@@ -23,6 +23,7 @@ from . import envdef
 from . import importer
 from . import indic
 from . import lint
+from . import notes as notesmod
 from . import logger
 from . import pkgedit
 from . import project as projmod
@@ -225,6 +226,7 @@ class EditorFrame(wx.Frame):
 		self.problems = []
 		self.problems_title = ""
 		self.building = False
+		self.installing = ""  # "latex" or "pandoc" while winget installs it
 		self.job = None
 		self._tick = None
 		self.find_text = ""
@@ -722,6 +724,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "&Package Manager...", lambda e: self.act_packages(None), snippets.BY_KEY["packages"].shortcut, key="insert:packages")
 		self._item(m, t, "&Update Packages...", lambda e: self.update_all_packages(), key="tools:update all packages...")
 		self._item(m, t, "Check &Installation", self.on_installation, key="tools:check the installation (latex, pandoc, fonts)")
+		self._item(m, t, "&Get MiKTeX or Pandoc...", lambda e: self.offer_missing_tools(), key="tools:install miktex or pandoc when missing...")
 		m.AppendSeparator()
 		self._item(m, t, "P&references...", self.on_global_preferences, "Alt+Shift+G")
 		mb.Append(m, t)
@@ -851,6 +854,11 @@ class EditorFrame(wx.Frame):
 	def _replace_range(self, a, b, text, select=True):
 		pa, pb = self._idx_to_pos(a), self._idx_to_pos(b)
 		# select and write: one step for Undo (Replace would make two, the first leaving the text deleted)
+		if not text:
+			if pb > pa:
+				self.tc.Remove(pa, pb)  # writing nothing over a selection does not delete it everywhere
+			self._set_sel_idx(a)
+			return
 		self.tc.SetSelection(pa, pb)
 		self.tc.WriteText(text)
 		if select:
@@ -1483,31 +1491,69 @@ class EditorFrame(wx.Frame):
 		self._insert_text("\n".join(lines) + "\n", block=True, label="Picture inserted", pkgs=snip.pkgs)
 
 	def act_table(self, snip):
-		def check(v):
-			try:
-				r, c = int(v["rows"]), int(v["cols"])
-			except ValueError:
-				return "Rows and columns must be numbers."
-			if not (1 <= r <= 100 and 1 <= c <= 20):
-				return "Use 1 to 100 rows and 1 to 20 columns."
-			return None
-		v = dialogs.ask(self, "Table", [
-			{"key": "rows", "label": "&Rows:", "default": "3"},
-			{"key": "cols", "label": "&Columns:", "default": "3"},
-			{"key": "header", "type": "check", "label": "First row is a &header", "default": True},
-			{"key": "lines", "type": "choice", "label": "&Lines:", "choices": ["Around every cell", "Book style, above and below (booktabs)", "None"], "default": 0},
-			{"key": "align", "type": "choice", "label": "Column &alignment:", "choices": ["Centred", "Left", "Right", "Wrap long text to the page width (tabularx)"], "default": 0},
-			{"key": "long", "type": "check", "label": "Continues over &pages (longtable)", "default": False},
-			{"key": "caption", "label": "Ca&ption (empty = none):", "default": ""},
-			{"key": "label", "label": "Lab&el for references:", "default": ""},
-		], validator=check)
-		if v is None:
+		r = dialogs.ask_table(self)
+		if r is None:
 			return
-		code, pkgs = snippets.table_code(int(v["rows"]), int(v["cols"]), v["header"], ["grid", "booktabs", "none"][v["lines"]],
-			["c", "l", "r", "X"][v["align"]], v["long"], v["caption"].strip(), v["label"].strip())
+		code, pkgs, rows, cols = r
 		before, after = code.split(CURSOR, 1)
 		self._insert_text(before + after, back=len(after), block=True, pkgs=pkgs,
-			label="Table inserted, %s rows, %s columns" % (v["rows"], v["cols"]))
+			label="Table inserted, %s rows, %s columns" % (rows, cols))
+
+	# --- footnotes and endnotes in a box of their own
+	def _notes_host(self):
+		ed = self
+
+		class Host(object):
+			def get_text(self):
+				return ed._text()
+
+			def set_text(self, new, caret, label):
+				ed._replace_doc_text(new)
+				ed._set_sel_idx(caret)
+				ui.message(label)
+
+			def goto(self, idx):
+				ed._set_sel_idx(idx)
+				ed.tc.SetFocus()
+				ui.message("Line %d, in the note" % (ed._cur_line() + 1))
+
+			def add_packages(self, pkgs):
+				added = ed._ensure_packages(pkgs)
+				if added:
+					ui.message("Added package " + ", ".join(added) + " to the preamble")
+		return Host()
+
+	def act_noteslist(self, snip):
+		dlg = dialogs.NotesDialog(self, self._notes_host(), caret=self._cur_index())
+		try:
+			dlg.ShowModal()
+		finally:
+			dlg.Destroy()
+
+	def act_noteedit(self, snip):
+		"""Change the note the cursor is in, or write a new footnote at the cursor, in a box of its own."""
+		text = self._text()
+		idx = self._cur_index()
+		n = notesmod.note_at(notesmod.find_notes(text), idx)
+		if n is None:
+			r = dialogs.note_text_dialog(self, "", "footnote", title="New Footnote at the Cursor")
+			if r is None:
+				return
+			kind, body, pkgs = r
+			code = notesmod.note_code(kind, body)
+			self._replace_range(idx, idx, code, select=False)
+			self._set_sel_idx(idx + len(code))
+			added = self._ensure_packages(pkgs)
+			ui.message("Footnote inserted" + ((". Added package " + ", ".join(added)) if added else ""))
+			return
+		r = dialogs.note_text_dialog(self, n.body(text), n.kind, title="Change %s" % n.name())
+		if r is None:
+			return
+		_k, body, pkgs = r
+		self._replace_range(n.open + 1, n.close, body, select=False)
+		self._set_sel_idx(n.open + 1 + len(body) + 1)
+		added = self._ensure_packages(pkgs)
+		ui.message("%s changed" % n.name() + ((". Added package " + ", ".join(added)) if added else ""))
 
 	def act_symbols(self, snip):
 		items = [("%s  (%s)" % (n, t), t) for n, t in snippets.SYMBOLS]
@@ -2596,6 +2642,9 @@ class EditorFrame(wx.Frame):
 		elif res.log and not here:
 			msg += " Shift+F6 shows the build log."
 		ui.message(msg)
+		if getattr(res, "missing", "") and here:
+			wx.CallAfter(self.offer_missing_tool, res.missing)
+			return
 		if errs and here:
 			wx.CallAfter(self.cmd_errors)
 		elif res.log and here:
@@ -2809,6 +2858,121 @@ class EditorFrame(wx.Frame):
 		self.offer_recovery()
 		if not self.docs:
 			self.show_workspace(announce=False)
+		if sys.platform == "win32" and self.plugin.cfg.get("ask_missing_tools", True):
+			# after the window has settled and the screen reader has read it
+			wx.CallLater(2500, self._check_tools_at_start)
+
+	# ---- MiKTeX and Pandoc not installed
+
+	def _check_tools_at_start(self):
+		try:
+			if self.building or getattr(self, "installing", "") or not (self.IsActive() and self.IsEnabled()):
+				return
+			self.offer_missing_tools(at_start=True)
+		except Exception:
+			logger.exc("checking for MiKTeX and Pandoc failed")
+
+	def offer_missing_tools(self, at_start=False):
+		"""Offer to install each of MiKTeX and Pandoc that is not found."""
+		if getattr(self, "installing", ""):
+			ui.message("%s is being installed. LaTeX Builder tells you when it is finished." % builder.TOOLS[self.installing]["name"])
+			return
+		missing = builder.missing_tools(self.plugin.cfg)
+		if not missing:
+			if not at_start:
+				ui.message("MiKTeX and Pandoc are both installed. Tools, Check Installation shows where.")
+			return
+		for key in missing:
+			if not self.offer_missing_tool(key, at_start=at_start):
+				break
+
+	def offer_missing_tool(self, key, at_start=False):
+		"""Show the dialog for MiKTeX ("latex") or Pandoc ("pandoc"). Returns False when the user stopped (Not now with
+		asking turned off, or an install started)."""
+		cfg = self.plugin.cfg
+		t = builder.TOOLS[key]
+		if getattr(self, "installing", ""):
+			ui.message("%s is being installed. LaTeX Builder tells you when it is finished." % builder.TOOLS[self.installing]["name"])
+			return False
+		action, ask_again = dialogs.missing_tool_dialog(self, key, bool(builder.winget_exe()), at_start)
+		if bool(ask_again) != cfg.get("ask_missing_tools", True):
+			cfg["ask_missing_tools"] = bool(ask_again)
+			self.plugin.save_cfg()
+		if action == "install":
+			self.install_tool(key)
+			return False
+		if action == "page":
+			wx.LaunchDefaultBrowser(t["url"])
+			ui.message("Opening the %s download page in your web browser. After installing it, build again." % t["name"])
+			return False
+		if action == "folder":
+			self._choose_tool_location(key)
+			return True
+		ui.message("Not now. Tools, Get MiKTeX or Pandoc offers it again.")
+		return ask_again or not at_start
+
+	def _choose_tool_location(self, key):
+		cfg = self.plugin.cfg
+		t = builder.TOOLS[key]
+		if key == "latex":
+			d = wx.DirDialog(self, "Choose the folder that has pdflatex.exe", defaultPath=cfg.get("latex_dir", ""), style=wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
+		else:
+			d = wx.FileDialog(self, "Choose pandoc.exe", wildcard="Programs (*.exe)|*.exe|All files (*.*)|*.*", style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+		try:
+			if d.ShowModal() != wx.ID_OK:
+				return
+			path = d.GetPath()
+		finally:
+			d.Destroy()
+		old = cfg.get("latex_dir" if key == "latex" else "pandoc_path", "")
+		cfg["latex_dir" if key == "latex" else "pandoc_path"] = path
+		if builder.tool_found(key, cfg):
+			self.plugin.save_cfg()
+			ui.message("%s found. It is saved in Tools, Preferences." % t["name"])
+		else:
+			cfg["latex_dir" if key == "latex" else "pandoc_path"] = old
+			wx.MessageBox("%s was not found there. For MiKTeX choose the folder that has pdflatex.exe, usually ending in miktex\\bin\\x64; "
+				"for Pandoc choose pandoc.exe." % t["name"], "Not found", wx.OK | wx.ICON_WARNING, self)
+
+	def install_tool(self, key):
+		"""Install MiKTeX or Pandoc with winget in the background and say when it is done."""
+		t = builder.TOOLS[key]
+		self.installing = key
+		self.install_job = builder.BuildJob()
+		ui.message("Installing %s. This can take several minutes; you can keep working. Windows may ask for permission." % t["name"])
+		logger.log("installing %s with winget" % key)
+
+		def work():
+			try:
+				ok, log = builder.winget_install(key, self.install_job)
+			except Exception as exc:
+				ok, log = False, "The installation failed: %s" % exc
+			wx.CallAfter(self._install_done, key, ok, log)
+
+		threading.Thread(target=work, daemon=True).start()
+
+	def _install_done(self, key, ok, log):
+		self.installing = ""
+		t = builder.TOOLS[key]
+		logger.log("winget install %s: ok=%s\n%s" % (key, ok, log[-2000:]))
+		if builder.tool_found(key, self.plugin.cfg):
+			self._beep(880, 120)
+			msg = "%s is installed. You can build now." % t["name"]
+			if key == "latex":
+				msg += " MiKTeX downloads the packages a document needs the first time it is built, so the first build takes longer."
+			ui.message(msg)
+			return
+		self._beep(220, 300)
+		if ok:
+			text = ("%s was installed, but LaTeX Builder cannot find it yet. Close and start LaTeX Builder again; "
+				"if it is still not found, set its place in Tools, Preferences.\n\n%s" % (t["name"], log))
+		else:
+			text = ("%s could not be installed. You can open the download page and install it yourself: %s\n\n"
+				"What the Windows Package Manager said:\n%s" % (t["name"], t["url"], log))
+		ui.message(text.split("\n")[0])
+		if self.IsActive() and self.IsEnabled():
+			dialogs.show_text(self, "Installing %s" % t["name"], text)
+			self.focus_main()
 
 	def restore_session(self):
 		cfg = self.plugin.cfg

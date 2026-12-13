@@ -85,6 +85,61 @@ def tex_tool(name, cfg):
 	return find_tool(name, cfg.get("latex_dir", ""))
 
 
+# the programs LaTeX Builder needs, where to get them, and their names in winget (Windows Package Manager)
+TOOLS = {
+	"latex": {"name": "MiKTeX", "for": "PDF files", "url": "https://miktex.org/download", "winget": "MiKTeX.MiKTeX",
+		"pref": "Tools, Preferences, Build, LaTeX program folder"},
+	"pandoc": {"name": "Pandoc", "for": "Word, HTML, EPUB and the other formats", "url": "https://pandoc.org/installing.html",
+		"winget": "JohnMacFarlane.Pandoc", "pref": "Tools, Preferences, Word and Pandoc, Pandoc program"},
+}
+
+
+def tool_found(key, cfg):
+	"""True when the program ``key`` ("latex" or "pandoc") can be found."""
+	if key == "pandoc":
+		return bool(find_tool("pandoc", cfg.get("pandoc_path", "")))
+	return any(tex_tool(n, cfg) for n in ("pdflatex", "xelatex", "lualatex"))
+
+
+def missing_tools(cfg):
+	return [k for k in ("latex", "pandoc") if not tool_found(k, cfg)]
+
+
+def winget_exe():
+	"""The Windows Package Manager (winget), or '' (older Windows, or not Windows)."""
+	if os.name != "nt":
+		return ""
+	found = shutil.which("winget")
+	if found:
+		return found
+	cand = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps", "winget.exe")
+	return cand if os.path.isfile(cand) else ""
+
+
+def winget_install(key, job=None, timeout=1800):
+	"""Install MiKTeX or Pandoc with winget. Returns (ok, log). The installer may show its own windows
+	(and Windows may ask for permission); MiKTeX and Pandoc are free software, and their licences are accepted."""
+	exe = winget_exe()
+	if not exe:
+		return False, "winget (Windows Package Manager) was not found on this computer."
+	args = [exe, "install", "--id", TOOLS[key]["winget"], "--exact", "--source", "winget",
+		"--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
+	try:
+		p = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=CREATE_NO_WINDOW)
+		if job is not None:
+			job.proc = p
+		out, _err = p.communicate(timeout=timeout)
+		log = out.decode("utf-8", "replace")
+		# winget's progress bars are lines of block characters: keep the words
+		log = "\n".join(l.strip() for l in log.replace("\r", "\n").split("\n") if re.search(r"[A-Za-z]{3}", l))
+		return p.returncode == 0, log
+	except subprocess.TimeoutExpired:
+		p.kill()
+		return False, "The installation took longer than %d minutes and was stopped." % (timeout // 60)
+	except OSError as exc:
+		return False, "winget could not be started: %s" % exc
+
+
 _miktex_cache = {}
 _help_cache = {}
 
@@ -180,6 +235,7 @@ class BuildResult(object):
 		self.notes = []
 		self.report = []
 		self.message = ""
+		self.missing = ""  # "latex" or "pandoc" when the program was not found
 
 	def errors(self):
 		return [i for i in self.issues if i.severity == "error"]
@@ -268,6 +324,7 @@ def run_latex(main_path, engine, cfg, job=None, read=projmod.read_text_file, cwd
 	exe = tex_tool(engine, cfg)
 	if not exe:
 		res.message = "%s was not found. Install MiKTeX, or set its folder in Tools, Preferences, Build." % engine
+		res.missing = "latex"
 		return res
 	miktex = is_miktex(exe)
 	cwd = cwd or os.path.dirname(os.path.abspath(main_path))
@@ -444,6 +501,7 @@ def run_pandoc(main_path, fmt_key, cfg, job=None, read=projmod.read_text_file, r
 	exe = find_tool("pandoc", cfg.get("pandoc_path", ""))
 	if not exe:
 		res.message = "Pandoc was not found. Install Pandoc from pandoc.org, or set it in Tools, Preferences, Word and Pandoc."
+		res.missing = "pandoc"
 		return res
 	ver = pandoc_version(exe)
 	fmt = FORMAT_BY_KEY[fmt_key]

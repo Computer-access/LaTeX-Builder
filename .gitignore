@@ -54,3 +54,4 @@ HANDOFF-*.md
 .idea/
 Thumbs.db
 desktop.ini
+tests/lc_progress.txt

@@ -496,6 +496,11 @@ def rewrite(text, f, root, fmt_key, cfg, has_bib):
 	text = projmod.INDIC_BLOCK_RE.sub(_blank, text)
 	text = scripts.DIGIT_CODE_RE.sub(_blank, text)
 	text = re.sub(r"^[ \t]*\\def\\lb@stop\{\\lb@stop\}[ \t]*$", "", text, flags=re.M)
+	# "Turn footnotes into endnotes" (\let\footnote=\endnote) and the \endnote of MACROS would call each other
+	# for ever ("Loop encountered in expanding macro footnote"): the notes stay footnotes in Word
+	text, k = re.subn(r"\\let\s*\\footnote\s*=?\s*\\endnote(?![A-Za-z])", " ", text)
+	if k:
+		report.append("Endnotes are kept as footnotes (Word files made by Pandoc have no endnotes)")
 	# digit commands: plain numbers become native digits, anything else keeps its text
 	for script, cmd in scripts.DIGIT_COMMANDS.items():
 		zero = scripts.DIGIT_ZERO[script]
@@ -611,6 +616,16 @@ def patch_styles(xml, latin="", indic="", size="", bidi_lang=""):
 	return xml
 
 
+NOTE_PARA = '<w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr></w:p>'
+
+
+def patch_notes(xml):
+	"""Tables in footnotes: a note that ends with a table gets an empty note paragraph after it (without one Word
+	and LibreOffice drop or damage the table), and the text in the cells gets the size of the note text."""
+	xml = re.sub(r"(</w:tbl>)(\s*</w:(?:footnote|endnote)>)", lambda m: m.group(1) + NOTE_PARA + m.group(2), xml)
+	return re.sub(r'<w:pStyle w:val="Compact"\s*/>', '<w:pStyle w:val="FootnoteText"/>', xml)
+
+
 def docx_postprocess(path, latin="", indic="", size="", bidi_lang="", update_fields=False):
 	tmp = path + ".tmp"
 	with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
@@ -618,6 +633,8 @@ def docx_postprocess(path, latin="", indic="", size="", bidi_lang="", update_fie
 			data = zin.read(item.filename)
 			if item.filename == "word/styles.xml":
 				data = patch_styles(data.decode("utf-8"), latin, indic, size, bidi_lang).encode("utf-8")
+			elif item.filename in ("word/footnotes.xml", "word/endnotes.xml"):
+				data = patch_notes(data.decode("utf-8")).encode("utf-8")
 			elif item.filename == "word/settings.xml" and update_fields:
 				x = data.decode("utf-8")
 				if "w:updateFields" not in x:
