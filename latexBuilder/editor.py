@@ -226,6 +226,7 @@ class EditorFrame(wx.Frame):
 		self.problems = []
 		self.problems_title = ""
 		self.building = False
+		self.installing = ""  # "latex" or "pandoc" while winget installs it
 		self.job = None
 		self._tick = None
 		self.find_text = ""
@@ -723,6 +724,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "&Package Manager...", lambda e: self.act_packages(None), snippets.BY_KEY["packages"].shortcut, key="insert:packages")
 		self._item(m, t, "&Update Packages...", lambda e: self.update_all_packages(), key="tools:update all packages...")
 		self._item(m, t, "Check &Installation", self.on_installation, key="tools:check the installation (latex, pandoc, fonts)")
+		self._item(m, t, "&Get MiKTeX or Pandoc...", lambda e: self.offer_missing_tools(), key="tools:install miktex or pandoc when missing...")
 		m.AppendSeparator()
 		self._item(m, t, "P&references...", self.on_global_preferences, "Alt+Shift+G")
 		mb.Append(m, t)
@@ -2640,6 +2642,9 @@ class EditorFrame(wx.Frame):
 		elif res.log and not here:
 			msg += " Shift+F6 shows the build log."
 		ui.message(msg)
+		if getattr(res, "missing", "") and here:
+			wx.CallAfter(self.offer_missing_tool, res.missing)
+			return
 		if errs and here:
 			wx.CallAfter(self.cmd_errors)
 		elif res.log and here:
@@ -2853,6 +2858,121 @@ class EditorFrame(wx.Frame):
 		self.offer_recovery()
 		if not self.docs:
 			self.show_workspace(announce=False)
+		if sys.platform == "win32" and self.plugin.cfg.get("ask_missing_tools", True):
+			# after the window has settled and the screen reader has read it
+			wx.CallLater(2500, self._check_tools_at_start)
+
+	# ---- MiKTeX and Pandoc not installed
+
+	def _check_tools_at_start(self):
+		try:
+			if self.building or getattr(self, "installing", "") or not (self.IsActive() and self.IsEnabled()):
+				return
+			self.offer_missing_tools(at_start=True)
+		except Exception:
+			logger.exc("checking for MiKTeX and Pandoc failed")
+
+	def offer_missing_tools(self, at_start=False):
+		"""Offer to install each of MiKTeX and Pandoc that is not found."""
+		if getattr(self, "installing", ""):
+			ui.message("%s is being installed. LaTeX Builder tells you when it is finished." % builder.TOOLS[self.installing]["name"])
+			return
+		missing = builder.missing_tools(self.plugin.cfg)
+		if not missing:
+			if not at_start:
+				ui.message("MiKTeX and Pandoc are both installed. Tools, Check Installation shows where.")
+			return
+		for key in missing:
+			if not self.offer_missing_tool(key, at_start=at_start):
+				break
+
+	def offer_missing_tool(self, key, at_start=False):
+		"""Show the dialog for MiKTeX ("latex") or Pandoc ("pandoc"). Returns False when the user stopped (Not now with
+		asking turned off, or an install started)."""
+		cfg = self.plugin.cfg
+		t = builder.TOOLS[key]
+		if getattr(self, "installing", ""):
+			ui.message("%s is being installed. LaTeX Builder tells you when it is finished." % builder.TOOLS[self.installing]["name"])
+			return False
+		action, ask_again = dialogs.missing_tool_dialog(self, key, bool(builder.winget_exe()), at_start)
+		if bool(ask_again) != cfg.get("ask_missing_tools", True):
+			cfg["ask_missing_tools"] = bool(ask_again)
+			self.plugin.save_cfg()
+		if action == "install":
+			self.install_tool(key)
+			return False
+		if action == "page":
+			wx.LaunchDefaultBrowser(t["url"])
+			ui.message("Opening the %s download page in your web browser. After installing it, build again." % t["name"])
+			return False
+		if action == "folder":
+			self._choose_tool_location(key)
+			return True
+		ui.message("Not now. Tools, Get MiKTeX or Pandoc offers it again.")
+		return ask_again or not at_start
+
+	def _choose_tool_location(self, key):
+		cfg = self.plugin.cfg
+		t = builder.TOOLS[key]
+		if key == "latex":
+			d = wx.DirDialog(self, "Choose the folder that has pdflatex.exe", defaultPath=cfg.get("latex_dir", ""), style=wx.DD_DEFAULT_STYLE | wx.DD_DIR_MUST_EXIST)
+		else:
+			d = wx.FileDialog(self, "Choose pandoc.exe", wildcard="Programs (*.exe)|*.exe|All files (*.*)|*.*", style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST)
+		try:
+			if d.ShowModal() != wx.ID_OK:
+				return
+			path = d.GetPath()
+		finally:
+			d.Destroy()
+		old = cfg.get("latex_dir" if key == "latex" else "pandoc_path", "")
+		cfg["latex_dir" if key == "latex" else "pandoc_path"] = path
+		if builder.tool_found(key, cfg):
+			self.plugin.save_cfg()
+			ui.message("%s found. It is saved in Tools, Preferences." % t["name"])
+		else:
+			cfg["latex_dir" if key == "latex" else "pandoc_path"] = old
+			wx.MessageBox("%s was not found there. For MiKTeX choose the folder that has pdflatex.exe, usually ending in miktex\\bin\\x64; "
+				"for Pandoc choose pandoc.exe." % t["name"], "Not found", wx.OK | wx.ICON_WARNING, self)
+
+	def install_tool(self, key):
+		"""Install MiKTeX or Pandoc with winget in the background and say when it is done."""
+		t = builder.TOOLS[key]
+		self.installing = key
+		self.install_job = builder.BuildJob()
+		ui.message("Installing %s. This can take several minutes; you can keep working. Windows may ask for permission." % t["name"])
+		logger.log("installing %s with winget" % key)
+
+		def work():
+			try:
+				ok, log = builder.winget_install(key, self.install_job)
+			except Exception as exc:
+				ok, log = False, "The installation failed: %s" % exc
+			wx.CallAfter(self._install_done, key, ok, log)
+
+		threading.Thread(target=work, daemon=True).start()
+
+	def _install_done(self, key, ok, log):
+		self.installing = ""
+		t = builder.TOOLS[key]
+		logger.log("winget install %s: ok=%s\n%s" % (key, ok, log[-2000:]))
+		if builder.tool_found(key, self.plugin.cfg):
+			self._beep(880, 120)
+			msg = "%s is installed. You can build now." % t["name"]
+			if key == "latex":
+				msg += " MiKTeX downloads the packages a document needs the first time it is built, so the first build takes longer."
+			ui.message(msg)
+			return
+		self._beep(220, 300)
+		if ok:
+			text = ("%s was installed, but LaTeX Builder cannot find it yet. Close and start LaTeX Builder again; "
+				"if it is still not found, set its place in Tools, Preferences.\n\n%s" % (t["name"], log))
+		else:
+			text = ("%s could not be installed. You can open the download page and install it yourself: %s\n\n"
+				"What the Windows Package Manager said:\n%s" % (t["name"], t["url"], log))
+		ui.message(text.split("\n")[0])
+		if self.IsActive() and self.IsEnabled():
+			dialogs.show_text(self, "Installing %s" % t["name"], text)
+			self.focus_main()
 
 	def restore_session(self):
 		cfg = self.plugin.cfg

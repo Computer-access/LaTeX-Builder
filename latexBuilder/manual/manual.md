@@ -26,6 +26,17 @@ LaTeX Builder is an accessible place to read, write, check and build LaTeX docum
 
 Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe. Settings, shortcuts, logs and recovery copies are kept in %APPDATA%\LaTeXBuilder. Tools, Check Installation lists the programs and fonts that were found.
 
+### 2.3 When MiKTeX or Pandoc is not installed
+
+When LaTeX Builder starts and cannot find MiKTeX or Pandoc, it says which one is missing and what it is needed for, and offers:
+
+- **Install now:** downloads and installs it with the Windows Package Manager (winget), which comes with Windows 10 and 11. MiKTeX and Pandoc are free; installing accepts their licence. Windows may ask for permission. You can keep working; LaTeX Builder says when the installation is finished, or shows what went wrong. This button is missing when winget is not on the computer.
+- **Open the download page:** opens miktex.org or pandoc.org in your web browser, to install it yourself.
+- **Choose the folder** (MiKTeX, the folder with pdflatex.exe) or **Choose the program** (pandoc.exe): when it is installed somewhere LaTeX Builder does not look. This is saved in Tools, Preferences.
+- **Not now.**
+
+Untick **Ask when LaTeX Builder starts** to stop the question at start. A build that needs the missing program still offers it, and **Tools, Get MiKTeX or Pandoc** offers it at any time. After installing MiKTeX, the first build takes longer, because MiKTeX downloads the packages the document needs.
+
 LaTeX Builder runs in one window. When it is already open and you open a .tex file from Explorer (Enter or Open with), the file opens in that window, which comes to the front; when a dialog of LaTeX Builder is open, the file opens as soon as you close the dialog. For a second window, start LaTeXBuilder.exe --new-window.
 
 ## 3. The two most useful keys
@@ -283,7 +294,7 @@ The buttons:
 - **Editor:** word wrap, font, size, colours.
 - **Speech and Sounds:** what is said after inserting, tones, the Still building reminder.
 - **Keyboard:** the window for changing shortcuts.
-- **Build:** the LaTeX program folder, the folder for auxiliary files, the number of passes, the time limit; then automatic package installation, BibTeX or Biber, MakeIndex, automatic fonts for Indian text that has none, checking before each build, and line width warnings.
+- **Build:** the LaTeX program folder, the folder for auxiliary files, the number of passes, the time limit; then automatic package installation, BibTeX or Biber, MakeIndex, automatic fonts for Indian text that has none, checking before each build, and line width warnings, and whether to offer to install MiKTeX or Pandoc when they are missing.
 - **Word and Pandoc:** the Pandoc program, a citation style, the references heading, a Word template, numbered headings, extra Pandoc options.
 
 ## 13. Commands and keyboard shortcuts
@@ -300,7 +311,7 @@ Help, View Log (**Shift+F1**) shows system information and the latest events; Co
 
 ## 16. Troubleshooting
 
-**LaTeX or Pandoc cannot be found.** Install them, or set their folder in Tools, Preferences, then restart LaTeX Builder if you installed them while it was running.
+**LaTeX or Pandoc cannot be found.** Use Tools, Get MiKTeX or Pandoc to install it or to choose where it is (section 2.3), or set its folder in Tools, Preferences. If it was installed while LaTeX Builder was running and is still not found, restart LaTeX Builder.
 
 **The build waits a long time.** MiKTeX may be downloading a package or making its font list the first time XeLaTeX runs. Ctrl+Shift+F5 stops the build.
 
@@ -490,6 +501,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 ### Tools
 
 - Package Manager...: **Ctrl+Shift+U**
+- Get MiKTeX or Pandoc...: no shortcut
 - Preferences...: **Alt+Shift+G**
 
 ### Help

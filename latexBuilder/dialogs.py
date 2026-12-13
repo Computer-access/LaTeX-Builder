@@ -331,6 +331,81 @@ def browse_dir(key):
 	return run
 
 
+# ------------------------------------------------------------------ MiKTeX and Pandoc not installed
+
+TOOL_ACTIONS = ("install", "page", "folder", "later")
+
+
+def missing_tool_text(key, can_install, at_start=False):
+	"""What the dialog says when MiKTeX (key "latex") or Pandoc (key "pandoc") was not found."""
+	t = builder.TOOLS[key]
+	lines = ["%s was not found on this computer. LaTeX Builder needs it for %s." % (t["name"], t["for"])]
+	if at_start:
+		lines.append("You can still write and edit documents without it.")
+	if can_install:
+		lines.append("Install now downloads and installs %s with the Windows Package Manager (winget). "
+			"It is free; installing it accepts its licence. Windows may ask for permission, and it can take several minutes. "
+			"LaTeX Builder tells you when it is finished." % t["name"])
+	else:
+		lines.append("The Windows Package Manager (winget) was not found, so LaTeX Builder cannot install it for you.")
+	lines.append("Open the download page opens %s in your web browser, so you can download and install it yourself." % t["url"])
+	lines.append("If %s is already installed in another folder, choose that %s." % (t["name"], "folder (the one with pdflatex.exe)" if key == "latex" else "program (pandoc.exe)"))
+	return "\n".join(lines)
+
+
+class MissingToolDialog(wx.Dialog):
+	"""Offers to install MiKTeX or Pandoc, open its download page, or point to where it is."""
+
+	def __init__(self, parent, key, can_install, at_start=False):
+		t = builder.TOOLS[key]
+		super().__init__(parent, title="%s is not installed" % t["name"])
+		self.action = "later"
+		main = wx.BoxSizer(wx.VERTICAL)
+		text = missing_tool_text(key, can_install, at_start)
+		# a read-only text box as well as the plain text: the screen reader reads the text when the dialog opens,
+		# and the box lets the user read it again line by line
+		main.Add(wx.StaticText(self, label=text.split("\n")[0]), 0, wx.ALL, 8)
+		main.Add(wx.StaticText(self, label="&Details:"), 0, wx.LEFT | wx.RIGHT, 8)
+		self.details = wx.TextCtrl(self, value=text, style=wx.TE_MULTILINE | wx.TE_READONLY, size=(520, 150))
+		main.Add(self.details, 0, wx.EXPAND | wx.ALL, 6)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		self.buttons = {}
+		labels = [("install", "&Install now"), ("page", "&Open the download page"),
+			("folder", "&Choose the folder..." if key == "latex" else "&Choose the program..."), ("later", "&Not now")]
+		for action, label in labels:
+			if action == "install" and not can_install:
+				continue
+			b = wx.Button(self, wx.ID_CANCEL if action == "later" else wx.ID_ANY, label=label)
+			b.Bind(wx.EVT_BUTTON, lambda evt, a=action: self._pick(a))
+			row.Add(b, 0, wx.ALL, 4)
+			self.buttons[action] = b
+		main.Add(row, 0, wx.ALL, 4)
+		self.ask_again = wx.CheckBox(self, label="&Ask when LaTeX Builder starts")
+		self.ask_again.SetValue(True)
+		main.Add(self.ask_again, 0, wx.ALL, 8)
+		self.SetSizerAndFit(main)
+		self.SetEscapeId(wx.ID_CANCEL)
+		first = self.buttons.get("install") or self.buttons["page"]
+		first.SetDefault()
+		first.SetFocus()
+		self.CentreOnScreen()
+
+	def _pick(self, action):
+		self.action = action
+		self.EndModal(wx.ID_OK if action != "later" else wx.ID_CANCEL)
+
+
+def missing_tool_dialog(parent, key, can_install, at_start=False):
+	"""Returns (action, ask_at_start): action is one of TOOL_ACTIONS."""
+	logger.log("dialog: %s missing" % key)
+	dlg = MissingToolDialog(parent, key, can_install, at_start)
+	try:
+		dlg.ShowModal()
+		return dlg.action, dlg.ask_again.GetValue()
+	finally:
+		dlg.Destroy()
+
+
 # ------------------------------------------------------------------ fonts
 
 RECOMMENDED_FONTS = {
@@ -1541,6 +1616,7 @@ def preferences_dialog(frame):
 			{"key": "auto_fonts", "type": "check", "label": "Automatic fo&nt for Indian text without a font", "default": cfg.get("auto_fonts", True)},
 			{"key": "check_first", "type": "check", "label": "&Check before each build", "default": cfg.get("check_first", False)},
 			{"key": "box_warnings", "type": "choice", "label": "&Line width warnings:", "choices": ["None", "Too wide", "Too wide and too loose"], "default": _idx(boxes, cfg.get("box_warnings", "overfull"))},
+			{"key": "ask_missing_tools", "type": "check", "label": "&Offer to install MiKTeX or Pandoc when they are missing", "default": cfg.get("ask_missing_tools", True)},
 		]),
 		("Word and Pandoc", [
 			{"key": "pandoc_path", "label": "&Pandoc program (empty = automatic):", "default": cfg.get("pandoc_path", ""), "button": ("&Browse...", browse_file("pandoc_path", "Programs (*.exe)|*.exe|All files (*.*)|*.*"))},
@@ -1562,7 +1638,7 @@ def preferences_dialog(frame):
 	if v is None:
 		return False
 	cfg["project_open"] = "main" if v["project_open"] == 0 else "files"
-	for k in ("remember_position", "reopen_session", "ask_import", "word_wrap", "auto_install", "run_bib", "run_index", "check_first", "auto_fonts", "word_numbering", "beeps", "reminders"):
+	for k in ("remember_position", "reopen_session", "ask_import", "word_wrap", "auto_install", "run_bib", "run_index", "check_first", "auto_fonts", "word_numbering", "beeps", "reminders", "ask_missing_tools"):
 		cfg[k] = bool(v[k])
 	for k in ("autosave_seconds", "editor_font_size", "timeout"):
 		cfg[k] = int(str(v[k]).strip())

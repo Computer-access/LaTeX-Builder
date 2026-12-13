@@ -4,6 +4,7 @@ An accessible editor, checker and builder for LaTeX documents, as an ordinary Wi
 It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
 
 ## Fixes after 2.6.0
+- MiKTeX or Pandoc not installed: at start, and when a build needs it, LaTeX Builder says which program is missing and offers to install it with the Windows Package Manager (winget), to open its download page, or to choose where it is installed. Tools, Get MiKTeX or Pandoc offers the same at any time; the question at start can be turned off.
 - Page setup that can be understood without seeing the page: Document Settings have ready-made page setups (thesis, report, compact, three book sizes, US Letter, large print, landscape) and Describe this page, which says the paper in cm and inches, the margins, the text area, about how many lines and letters fit, and warns about margins that printers cut, lines that are too long or short, and margins wider than the paper. Paper sizes say their size and use; margin boxes say what is usual; OK refuses lengths such as 2,5cm.
 - Fonts and sizes explained: each text size says what it is for, Font and size advice tells which fonts on this computer suit the language and what each one is, and footnote sizes give their points for the chosen text size.
 - Settings in a clear order: Document (kind of document, two-sided, columns), Title Page, Language, Fonts, Page, Margins, Text Layout, Page Numbers (with Header and footer), Contents, Chapters, Footnotes, Endnotes, Verses and Quotations, Tables, Packages.
