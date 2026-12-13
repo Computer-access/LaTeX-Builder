@@ -18,10 +18,16 @@ CLASSES = ["article", "report", "book"]
 FONT_SIZES = ["8", "9", "10", "11", "12", "14", "17", "20"]
 PAPERS = ["a4paper", "a5paper", "a3paper", "a6paper", "b5paper", "b4paper", "letterpaper", "legalpaper", "executivepaper", "custom"]
 PAPER_LABELS = {
-	"a4paper": "A4 (210 x 297 mm)", "a5paper": "A5 (148 x 210 mm)", "a3paper": "A3 (297 x 420 mm)",
-	"a6paper": "A6 (105 x 148 mm)", "b5paper": "B5 (176 x 250 mm)", "b4paper": "B4 (250 x 353 mm)",
-	"letterpaper": "US Letter", "legalpaper": "US Legal", "executivepaper": "Executive",
-	"custom": "Custom size (type width and height)",
+	"a4paper": "A4, 21 by 29.7 cm (8.27 by 11.69 inches): the usual paper in India and most countries",
+	"a5paper": "A5, 14.8 by 21 cm (half of A4): small books and booklets",
+	"a3paper": "A3, 29.7 by 42 cm (twice A4): posters and charts",
+	"a6paper": "A6, 10.5 by 14.8 cm: pocket books and cards",
+	"b5paper": "B5, 17.6 by 25 cm: books and journals",
+	"b4paper": "B4, 25 by 35.3 cm: large printing",
+	"letterpaper": "US Letter, 21.6 by 27.9 cm (8.5 by 11 inches): the usual paper in the USA and Canada",
+	"legalpaper": "US Legal, 21.6 by 35.6 cm (8.5 by 14 inches)",
+	"executivepaper": "Executive, 18.4 by 26.7 cm (7.25 by 10.5 inches)",
+	"custom": "Custom size: type the width and height below (for book sizes such as 14 by 21.6 cm)",
 }
 ORIENTATIONS = ["portrait", "landscape"]
 ENGINES = ["auto", "pdflatex", "xelatex", "lualatex"]
@@ -461,6 +467,8 @@ def build_preamble(opts, cfg=None):
 			copts.append("landscape")
 	if o["twoside"]:
 		copts.append("twoside")
+	elif o["documentclass"] == "book":
+		copts.append("oneside")  # the book class is two-sided by itself
 	if str(o["columns"]) == "2":
 		copts.append("twocolumn")
 	if o["class_extra"].strip():

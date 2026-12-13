@@ -23,6 +23,7 @@ from . import envdef
 from . import importer
 from . import indic
 from . import lint
+from . import notes as notesmod
 from . import logger
 from . import pkgedit
 from . import project as projmod
@@ -851,6 +852,11 @@ class EditorFrame(wx.Frame):
 	def _replace_range(self, a, b, text, select=True):
 		pa, pb = self._idx_to_pos(a), self._idx_to_pos(b)
 		# select and write: one step for Undo (Replace would make two, the first leaving the text deleted)
+		if not text:
+			if pb > pa:
+				self.tc.Remove(pa, pb)  # writing nothing over a selection does not delete it everywhere
+			self._set_sel_idx(a)
+			return
 		self.tc.SetSelection(pa, pb)
 		self.tc.WriteText(text)
 		if select:
@@ -1483,31 +1489,69 @@ class EditorFrame(wx.Frame):
 		self._insert_text("\n".join(lines) + "\n", block=True, label="Picture inserted", pkgs=snip.pkgs)
 
 	def act_table(self, snip):
-		def check(v):
-			try:
-				r, c = int(v["rows"]), int(v["cols"])
-			except ValueError:
-				return "Rows and columns must be numbers."
-			if not (1 <= r <= 100 and 1 <= c <= 20):
-				return "Use 1 to 100 rows and 1 to 20 columns."
-			return None
-		v = dialogs.ask(self, "Table", [
-			{"key": "rows", "label": "&Rows:", "default": "3"},
-			{"key": "cols", "label": "&Columns:", "default": "3"},
-			{"key": "header", "type": "check", "label": "First row is a &header", "default": True},
-			{"key": "lines", "type": "choice", "label": "&Lines:", "choices": ["Around every cell", "Book style, above and below (booktabs)", "None"], "default": 0},
-			{"key": "align", "type": "choice", "label": "Column &alignment:", "choices": ["Centred", "Left", "Right", "Wrap long text to the page width (tabularx)"], "default": 0},
-			{"key": "long", "type": "check", "label": "Continues over &pages (longtable)", "default": False},
-			{"key": "caption", "label": "Ca&ption (empty = none):", "default": ""},
-			{"key": "label", "label": "Lab&el for references:", "default": ""},
-		], validator=check)
-		if v is None:
+		r = dialogs.ask_table(self)
+		if r is None:
 			return
-		code, pkgs = snippets.table_code(int(v["rows"]), int(v["cols"]), v["header"], ["grid", "booktabs", "none"][v["lines"]],
-			["c", "l", "r", "X"][v["align"]], v["long"], v["caption"].strip(), v["label"].strip())
+		code, pkgs, rows, cols = r
 		before, after = code.split(CURSOR, 1)
 		self._insert_text(before + after, back=len(after), block=True, pkgs=pkgs,
-			label="Table inserted, %s rows, %s columns" % (v["rows"], v["cols"]))
+			label="Table inserted, %s rows, %s columns" % (rows, cols))
+
+	# --- footnotes and endnotes in a box of their own
+	def _notes_host(self):
+		ed = self
+
+		class Host(object):
+			def get_text(self):
+				return ed._text()
+
+			def set_text(self, new, caret, label):
+				ed._replace_doc_text(new)
+				ed._set_sel_idx(caret)
+				ui.message(label)
+
+			def goto(self, idx):
+				ed._set_sel_idx(idx)
+				ed.tc.SetFocus()
+				ui.message("Line %d, in the note" % (ed._cur_line() + 1))
+
+			def add_packages(self, pkgs):
+				added = ed._ensure_packages(pkgs)
+				if added:
+					ui.message("Added package " + ", ".join(added) + " to the preamble")
+		return Host()
+
+	def act_noteslist(self, snip):
+		dlg = dialogs.NotesDialog(self, self._notes_host(), caret=self._cur_index())
+		try:
+			dlg.ShowModal()
+		finally:
+			dlg.Destroy()
+
+	def act_noteedit(self, snip):
+		"""Change the note the cursor is in, or write a new footnote at the cursor, in a box of its own."""
+		text = self._text()
+		idx = self._cur_index()
+		n = notesmod.note_at(notesmod.find_notes(text), idx)
+		if n is None:
+			r = dialogs.note_text_dialog(self, "", "footnote", title="New Footnote at the Cursor")
+			if r is None:
+				return
+			kind, body, pkgs = r
+			code = notesmod.note_code(kind, body)
+			self._replace_range(idx, idx, code, select=False)
+			self._set_sel_idx(idx + len(code))
+			added = self._ensure_packages(pkgs)
+			ui.message("Footnote inserted" + ((". Added package " + ", ".join(added)) if added else ""))
+			return
+		r = dialogs.note_text_dialog(self, n.body(text), n.kind, title="Change %s" % n.name())
+		if r is None:
+			return
+		_k, body, pkgs = r
+		self._replace_range(n.open + 1, n.close, body, select=False)
+		self._set_sel_idx(n.open + 1 + len(body) + 1)
+		added = self._ensure_packages(pkgs)
+		ui.message("%s changed" % n.name() + ((". Added package " + ", ".join(added)) if added else ""))
 
 	def act_symbols(self, snip):
 		items = [("%s  (%s)" % (n, t), t) for n, t in snippets.SYMBOLS]

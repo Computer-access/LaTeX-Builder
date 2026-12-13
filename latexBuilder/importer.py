@@ -297,10 +297,14 @@ def import_main(path, read=P.read_text_file):
 				o["columns"] = "2"
 			elif op == "landscape":
 				o["orientation"] = "landscape"
-			elif op in ("oneside", "onecolumn"):
+			elif op == "oneside":
+				o["twoside"] = False
+			elif op == "onecolumn":
 				pass
 			else:
 				keep.append(op)
+		if base == "book" and "oneside" not in opts and "twoside" not in opts:
+			o["twoside"] = True  # the book class prints on both sides unless told oneside
 		o["class_extra"] = ",".join(keep)
 		rec.append("Document class %s, %s points, paper %s%s" % (base, o["fontsize"], o["paper"], (", extra options " + o["class_extra"]) if keep else ""))
 		if cls.startswith("ext"):

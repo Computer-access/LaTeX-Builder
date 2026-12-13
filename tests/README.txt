@@ -7,3 +7,4 @@ lang_numbering.py every Indian language with all numbering styles
 Others: digits, own environments, GUI flows for templates and inserting.
 test_instance.py  a second start hands its files to the running window; a wrong token is ignored
 gui_focus.py      files from a second start open (also after a dialog closes); the focus returns to the editor or the workspace list
+gui_page_notes.py Document Settings tab order and access keys, ready-made page setups, Describe this page, length checks, one- and two-sided books, the footnote box and list, footnote tables in Word

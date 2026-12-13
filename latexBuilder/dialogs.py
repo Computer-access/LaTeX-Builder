@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """wx dialogs. Labels always come directly before their control so screen readers announce them."""
 
+import copy
 import os
 import re
 import threading
@@ -12,6 +13,7 @@ from . import builder
 from . import logger
 from . import package_options
 from . import packages_catalog
+from . import pagesetup
 from . import pkgedit
 from . import project as projmod
 from . import scripts
@@ -371,9 +373,12 @@ def choose_font(parent, script, current=""):
 		if name.lower() in lower:
 			rec.append(lower[name.lower()])
 	items = [("Use the default font of the language (clear this box)", "")]
+	def told(n):
+		note = pagesetup.font_note(n)
+		return ("; " + note) if note else ""
 	for n in rec:
-		items.append(("%s (suggested for %s)" % (n, script), n))
-	items += [(n, n) for n in fonts if n not in rec]
+		items.append(("%s (suggested for %s%s)" % (n, script, told(n)), n))
+	items += [((n + " (" + told(n)[2:] + ")") if told(n) else n, n) for n in fonts if n not in rec]
 	initial = 0
 	for i, (_t, d) in enumerate(items):
 		if current and d.lower() == current.lower():
@@ -551,7 +556,10 @@ class TabbedFormDialog(wx.Dialog):
 
 	def _on_ok(self, evt):
 		if self.validator:
-			err = self.validator(self.values())
+			if getattr(self.validator, "wants_dialog", False):
+				err = self.validator(self.values(), self)
+			else:
+				err = self.validator(self.values())
 			if err:
 				wx.MessageBox(err, "Please check", wx.OK | wx.ICON_WARNING, self)
 				return
@@ -756,15 +764,24 @@ def _other_fonts_button(w):
 	return run
 
 
+def _font_advice_button(w):
+	def run(dlg):
+		o = _dialog_options(dlg, w)
+		show_text(dlg, "Font and Size Advice", pagesetup.font_advice(o, installed_fonts(), RECOMMENDED_FONTS))
+	return run
+
+
 def page_fonts(w):
+	sizes = [pagesetup.FONT_SIZE_LABELS.get(n, n + " points") for n in projmod.FONT_SIZES]
 	return ("Fonts", [
-		{"key": "mainfont", "label": "Main &font (empty = automatic):", "default": w["mainfont"], "button": ("C&hoose main font...", _pick_font_button("mainfont", "language"))},
+		{"key": "fontsize", "type": "choice", "label": "Text si&ze:", "choices": sizes, "default": _idx(projmod.FONT_SIZES, w["fontsize"])},
+		{"key": "_font_advice", "type": "button", "label": "Font and size &advice...", "callback": _font_advice_button(w)},
+		{"key": "mainfont", "label": "Main &font (empty = the language's usual font):", "default": w["mainfont"], "button": ("C&hoose main font...", _pick_font_button("mainfont", "language"))},
+		{"key": "font_scale", "type": "combo", "choices": SCALE_CHOICES, "label": "Font sc&ale (1 = normal; 1.1 makes only the font 10 per cent larger):", "default": w["font_scale"]},
 		{"key": "_other_fonts", "type": "button", "label": "Fonts for &other scripts...", "callback": _other_fonts_button(w)},
-		{"key": "sansfont", "label": "&Sans-serif font (empty = automatic):", "default": w["sansfont"], "button": ("Choose sans-serif font...", _pick_font_button("sansfont", "language"))},
-		{"key": "monofont", "label": "&Monospace font (empty = automatic):", "default": w["monofont"], "button": ("Choose monospace font...", _pick_font_button("monofont"))},
-		{"key": "fontsize", "type": "choice", "label": "Text si&ze (points):", "choices": projmod.FONT_SIZES, "default": _idx(projmod.FONT_SIZES, w["fontsize"])},
-		{"key": "font_scale", "type": "combo", "choices": SCALE_CHOICES, "label": "Font sc&ale (1 = normal):", "default": w["font_scale"]},
-		{"type": "info", "label": "Fine tuning:"},
+		{"key": "sansfont", "label": "&Sans-serif font, for \\textsf (empty = automatic):", "default": w["sansfont"], "button": ("Choose sans-serif font...", _pick_font_button("sansfont", "language"))},
+		{"key": "monofont", "label": "&Monospace font, for \\texttt and code (empty = automatic):", "default": w["monofont"], "button": ("Choose monospace font...", _pick_font_button("monofont"))},
+		{"type": "info", "label": "Fine tuning (usually left as it is):"},
 		{"key": "fake_italic", "type": "combo", "choices": FAKEITALIC_CHOICES, "label": "Fake &italic (auto = only for fonts without italic; empty = off):", "default": w["fake_italic"]},
 		{"key": "fake_bold", "type": "combo", "choices": FAKEBOLD_CHOICES, "label": "Fake &bold (empty = off):", "default": w["fake_bold"]},
 		{"key": "letterspace", "type": "combo", "choices": LETTERSPACE_CHOICES, "label": "Letter s&pacing (empty = normal):", "default": w["letterspace"]},
@@ -783,43 +800,109 @@ def apply_fonts(w, v):
 	w["legacy_fonts"] = bool(v["legacy_fonts"])
 
 
-def page_page(w):
-	return ("Page", [
-		{"key": "documentclass", "type": "choice", "label": "Document &class (book and report have chapters):", "choices": projmod.CLASSES, "default": _idx(projmod.CLASSES, w["documentclass"])},
-		{"key": "twoside", "type": "check", "label": "&Two-sided printing", "default": w["twoside"]},
-		{"key": "use_geometry", "type": "check", "label": "Set page size and margins (&geometry)", "default": w["use_geometry"]},
-		{"key": "paper", "type": "choice", "label": "&Paper size:", "choices": [projmod.PAPER_LABELS[p] for p in projmod.PAPERS], "default": _idx(projmod.PAPERS, w["paper"])},
-		{"key": "paper_width", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom &width:", "default": w["paper_width"]},
-		{"key": "paper_height", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom &height:", "default": w["paper_height"]},
-		{"key": "orientation", "type": "choice", "label": "&Orientation:", "choices": ["Portrait", "Landscape"], "default": _idx(projmod.ORIENTATIONS, w["orientation"])},
-		{"key": "columns", "type": "choice", "label": "&Columns:", "choices": ["1", "2"], "default": 1 if str(w["columns"]) == "2" else 0},
-		{"key": "columnsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space &between columns:", "default": w["columnsep"]},
-		{"key": "columnrule", "type": "check", "label": "&Line between columns", "default": w["columnrule"]},
+def _sync_twoside(dlg):
+	"""Books are printed on both sides, articles and reports on one: follow the class when it changes."""
+	book = projmod.CLASSES[dlg.ctrls["documentclass"].GetSelection()] == "book"
+	c = dlg.ctrls["twoside"]
+	if c.GetValue() != book:
+		c.SetValue(book)
+		ui.message("Two-sided printing %s" % ("ticked, as usual for books" if book else "not ticked"))
+
+
+def page_document(w):
+	return ("Document", [
+		{"key": "documentclass", "type": "choice", "label": "Kind of &document:", "choices": [pagesetup.CLASS_LABELS[c] for c in projmod.CLASSES],
+			"default": _idx(projmod.CLASSES, w["documentclass"]), "on_change": _sync_twoside},
+		{"key": "twoside", "type": "check", "label": "&Two-sided printing (left and right pages mirror each other; usual for books)", "default": w["twoside"]},
+		{"key": "columns", "type": "choice", "label": "&Columns of text:", "choices": ["One column", "Two columns (journals, dictionaries)"], "default": 1 if str(w["columns"]) == "2" else 0},
+		{"key": "columnsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space &between the two columns (empty = 0.35cm):", "default": w["columnsep"]},
+		{"key": "columnrule", "type": "check", "label": "&Line between the two columns", "default": w["columnrule"]},
 	])
 
 
-def apply_page(w, v):
+def apply_document(w, v):
 	w["documentclass"] = projmod.CLASSES[v["documentclass"]]
 	w["twoside"] = bool(v["twoside"])
-	w["use_geometry"] = bool(v["use_geometry"])
-	w["paper"] = projmod.PAPERS[v["paper"]]
-	w["paper_width"], w["paper_height"] = v["paper_width"].strip(), v["paper_height"].strip()
-	w["orientation"] = projmod.ORIENTATIONS[v["orientation"]]
 	w["columns"] = "2" if v["columns"] == 1 else "1"
 	w["columnsep"] = v["columnsep"].strip()
 	w["columnrule"] = bool(v["columnrule"])
 
 
+def _dialog_options(dlg, w):
+	"""The settings as they stand in the open Document Settings window."""
+	o = copy.deepcopy(w)
+	v = dlg.values()
+	for _mk, ap in DOC_PAGES:
+		try:
+			ap(o, v)
+		except (KeyError, IndexError, ValueError, TypeError, AttributeError):
+			pass
+	return projmod.normalize_options(o)
+
+
+def _describe_page_button(w):
+	def run(dlg):
+		show_text(dlg, "This Page in Words", pagesetup.describe_page(_dialog_options(dlg, w)))
+	return run
+
+
+def _set_ctrl(dlg, key, value):
+	c = dlg.ctrls.get(key)
+	if c is None:
+		return
+	lists = {"paper": projmod.PAPERS, "orientation": projmod.ORIENTATIONS, "fontsize": projmod.FONT_SIZES, "documentclass": projmod.CLASSES}
+	if key in lists:
+		c.SetSelection(_idx(lists[key], value))
+	else:
+		c.SetValue(value)
+
+
+def _fill_preset(dlg):
+	label, vals = pagesetup.PRESETS[dlg.ctrls["_preset"].GetSelection()]
+	if not vals:
+		ui.message("Nothing changed")
+		return
+	for k, val in vals.items():
+		_set_ctrl(dlg, k, val)
+	_set_ctrl(dlg, "use_geometry", True)
+	wx.MessageBox("Filled in: %s.\n\nThe paper is set on this tab and the margins on the Margins tab%s. "
+		"Describe this page tells what it gives. Nothing is saved until you press OK." % (label, " (two-sided printing on the Document tab)" if "twoside" in vals else ""),
+		"Page Setup", wx.OK | wx.ICON_INFORMATION, dlg)
+
+
+def page_page(w):
+	return ("Page", [
+		{"key": "_preset", "type": "choice", "label": "&Ready-made page setup (choose one, then press Fill in):", "choices": [l for l, _v in pagesetup.PRESETS], "default": 0,
+			"button": ("F&ill in this page setup", _fill_preset)},
+		{"key": "paper", "type": "choice", "label": "&Paper size:", "choices": [projmod.PAPER_LABELS[p] for p in projmod.PAPERS], "default": _idx(projmod.PAPERS, w["paper"])},
+		{"key": "paper_width", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom paper &width (only for Custom size; empty = 21cm):", "default": w["paper_width"]},
+		{"key": "paper_height", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom paper &height (only for Custom size; empty = 29.7cm):", "default": w["paper_height"]},
+		{"key": "orientation", "type": "choice", "label": "&Orientation:", "choices": ["Portrait: higher than wide (usual)", "Landscape: wider than high (wide tables)"], "default": _idx(projmod.ORIENTATIONS, w["orientation"])},
+		{"key": "_describe", "type": "button", "label": "&Describe this page...", "callback": _describe_page_button(w)},
+		{"key": "use_geometry", "type": "check", "label": "Use the paper size and margins set here (geometry package; untick only to keep LaTeX's own wide margins)", "default": w["use_geometry"]},
+	])
+
+
+def apply_page(w, v):
+	w["use_geometry"] = bool(v["use_geometry"])
+	w["paper"] = projmod.PAPERS[v["paper"]]
+	w["paper_width"], w["paper_height"] = v["paper_width"].strip(), v["paper_height"].strip()
+	w["orientation"] = projmod.ORIENTATIONS[v["orientation"]]
+
+
 def page_margins(w):
 	return ("Margins", [
-		{"key": "margin_all", "type": "combo", "choices": MARGIN_CHOICES, "label": "&All sides (Top, Bottom, Left and Right below override it):", "default": w["margin_all"]},
-		{"key": "margin_top", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Top:", "default": w["margin_top"]},
-		{"key": "margin_bottom", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Bottom:", "default": w["margin_bottom"]},
-		{"key": "margin_left", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Left (inner when two-sided):", "default": w["margin_left"]},
-		{"key": "margin_right", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Right (outer when two-sided):", "default": w["margin_right"]},
-		{"key": "bindingoffset", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "B&inding offset:", "default": w["bindingoffset"]},
-		{"key": "headsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "&Header to text:", "default": w["headsep"]},
-		{"key": "footskip", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Text to &footer:", "default": w["footskip"]},
+		{"type": "info", "label": "Margins are the empty space around the text. 2.5cm on every side is usual; a bound thesis often has 3.5 to 4cm on the left."},
+		{"key": "margin_all", "type": "combo", "choices": MARGIN_CHOICES, "label": "&All sides (the boxes below change single sides):", "default": w["margin_all"]},
+		{"key": "margin_top", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Top (empty = as All sides):", "default": w["margin_top"]},
+		{"key": "margin_bottom", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Bottom (empty = as All sides):", "default": w["margin_bottom"]},
+		{"key": "margin_left", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Left, or inner (next to the binding) when two-sided (empty = as All sides):", "default": w["margin_left"]},
+		{"key": "margin_right", "type": "combo", "choices": MARGIN_CHOICES, "label": "&Right, or outer when two-sided (empty = as All sides):", "default": w["margin_right"]},
+		{"key": "bindingoffset", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Extra space for the b&inding, added to the left or inner margin (empty = none):", "default": w["bindingoffset"]},
+		{"key": "headsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space from the &header to the text (empty = normal):", "default": w["headsep"]},
+		{"key": "footskip", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space from the text to the &footer and page number (empty = normal):", "default": w["footskip"]},
+		{"key": "_describe2", "type": "button", "label": "D&escribe this page...", "callback": _describe_page_button(w)},
+		{"type": "info", "label": "Type a length with its unit: 2.5cm, 25mm or 1in. A number alone counts as cm."},
 	])
 
 
@@ -830,9 +913,9 @@ def apply_margins(w, v):
 
 def page_layout(w):
 	return ("Text Layout", [
-		{"key": "spacing", "type": "combo", "choices": SPACING_CHOICES, "label": "Line &spacing:", "default": str(w["spacing"])},
-		{"key": "parindent", "type": "combo", "choices": PARINDENT_CHOICES, "label": "Paragraph &indent:", "default": w["parindent"]},
-		{"key": "parskip", "type": "combo", "choices": PARSKIP_CHOICES, "label": "Space &between paragraphs:", "default": w["parskip"]},
+		{"key": "spacing", "type": "combo", "choices": SPACING_CHOICES, "label": "Line &spacing (1 = single; 1.5 is usual for a thesis; 2 = double):", "default": str(w["spacing"])},
+		{"key": "parindent", "type": "combo", "choices": PARINDENT_CHOICES, "label": "First-line &indent of paragraphs (empty = normal, about 1.5 letters; 0pt = none):", "default": w["parindent"]},
+		{"key": "parskip", "type": "combo", "choices": PARSKIP_CHOICES, "label": "Space &between paragraphs (empty = none; 1ex is about half a line):", "default": w["parskip"]},
 	])
 
 
@@ -859,11 +942,19 @@ def apply_titlepage(w, v):
 	w["tp_extra"] = v["tp_extra"]
 
 
+def _note_keys_hint():
+	from . import snippets
+	keys = getattr(snippets, "USER_SHORTCUTS", {})
+	return ("To write or change the footnote at the cursor: %s. To list, read, change and delete all notes: %s. Both are in the Insert menu, Notes."
+		% (keys.get("noteedit") or "Write or Change Footnote", keys.get("noteslist") or "Footnotes and Endnotes List"))
+
+
 def page_footnotes(w):
 	return ("Footnotes", [
+		{"type": "info", "label": _note_keys_hint()},
 		_choice_field("fn_numbering", "&Numbering:", projmod.FN_NUMBERINGS, w["fn_numbering"]),
 		_choice_field("fn_style", "Number &style:", projmod.NOTE_STYLES, w["fn_style"]),
-		_choice_field("fn_size", "Text si&ze:", projmod.NOTE_SIZES, w["fn_size"]),
+		_choice_field("fn_size", "Text si&ze (points for %s-point text):" % w["fontsize"], pagesetup.note_size_labels(w["fontsize"]), w["fn_size"]),
 		{"key": "fn_font", "label": "&Font (empty = text font):", "default": w["fn_font"], "button": ("Choose footnote font...", _pick_font_button("fn_font"))},
 		_choice_field("fn_layout", "&Layout:", projmod.FN_LAYOUTS, w["fn_layout"]),
 		{"key": "fn_sep", "type": "combo", "choices": NOTESEP_CHOICES, "label": "Space between &footnotes (empty = normal):", "default": w["fn_sep"]},
@@ -887,7 +978,7 @@ def page_endnotes(w):
 		{"key": "en_use", "type": "check", "label": "&Turn footnotes into endnotes", "default": w["en_use"]},
 		_choice_field("en_numbering", "&Numbering:", projmod.EN_NUMBERINGS, w["en_numbering"]),
 		_choice_field("en_style", "Number &style:", projmod.EN_STYLES, w["en_style"]),
-		_choice_field("en_size", "Text si&ze:", projmod.NOTE_SIZES, w["en_size"]),
+		_choice_field("en_size", "Text si&ze (points for %s-point text):" % w["fontsize"], pagesetup.note_size_labels(w["fontsize"]), w["en_size"]),
 		{"key": "en_title", "label": "&Heading of the endnotes (empty = Notes):", "default": w["en_title"]},
 		{"key": "en_auto", "type": "check", "label": "Print the endnotes &automatically at the end", "default": w["en_auto"]},
 	])
@@ -902,20 +993,22 @@ def apply_endnotes(w, v):
 	w["en_auto"] = bool(v["en_auto"])
 
 
-def page_packages(w):
-	def add_hf(dlg):
-		code = header_footer_code(dlg, w)
+def _add_header_footer(w):
+	def run(dlg):
+		code = header_footer_code(dlg, _dialog_options(dlg, w))
 		if code:
 			c = dlg.ctrls["extra_preamble"]
 			cur = c.GetValue()
 			c.SetValue(cur + ("\n" if cur and not cur.endswith("\n") else "") + code)
-			ui.message("Header and footer code added")
+			wx.MessageBox("The header and footer lines were added to Extra preamble lines on the Packages tab.", "Header and Footer", wx.OK | wx.ICON_INFORMATION, dlg)
+	return run
 
+
+def page_packages(w):
 	return ("Packages", [
 		{"key": "amsmath", "type": "check", "label": "&Math (amsmath, amssymb)", "default": w["amsmath"]},
 		{"key": "graphicx", "type": "check", "label": "&Pictures (graphicx)", "default": w["graphicx"]},
 		{"key": "hyperref", "type": "check", "label": "&Links and PDF bookmarks (hyperref)", "default": w["hyperref"]},
-		{"key": "_hf", "type": "button", "label": "&Header and footer...", "callback": add_hf},
 		{"key": "extra_preamble", "type": "multiline", "label": "E&xtra preamble lines (your own \\usepackage, \\newcommand, \\input{...} of your macro files):", "default": w["extra_preamble"]},
 	])
 
@@ -933,6 +1026,7 @@ def page_numbers(w):
 		{"key": "fm_numbering", "type": "choice", "label": "&Front matter (title, introduction, contents; books only):", "choices": styles, "default": _idx(keys, w["fm_numbering"])},
 		{"key": "pagenumbering", "type": "choice", "label": "&Main matter (the whole document when there is no front matter):", "choices": [projmod.PAGE_NUMBERING_LABELS[p] for p in projmod.PAGE_NUMBERINGS], "default": _idx(projmod.PAGE_NUMBERINGS, w["pagenumbering"])},
 		{"key": "firstpage", "type": "combo", "choices": FIRSTPAGE_CHOICES, "label": "F&irst page number of the main matter (empty = 1):", "default": w["firstpage"]},
+		{"key": "_hf", "type": "button", "label": "&Header and footer...", "callback": _add_header_footer(w)},
 	])
 
 
@@ -1015,13 +1109,14 @@ def apply_tables(w, v):
 	w["row_spacing"] = v["row_spacing"].strip()
 
 
-# the tabs of Document Settings, in the order a book is set up: language and fonts, the page and its numbers,
-# the title page, the contents and chapters, the text, the notes, verses and quotations, tables, and packages last
+# the tabs of Document Settings, in the order a document is set up: what kind of document and its title, the language and
+# fonts, the page and its margins, the text, page numbers, contents and chapters, the notes, verses and quotations,
+# tables, and packages last
 DOC_PAGES = [
-	(page_language, apply_language), (page_fonts, apply_fonts),
-	(page_page, apply_page), (page_margins, apply_margins), (page_numbers, apply_numbers),
-	(page_title, apply_title), (page_contents, apply_contents), (page_chapters, apply_chapters),
-	(page_layout, apply_layout), (page_footnotes, apply_footnotes), (page_endnotes, apply_endnotes),
+	(page_document, apply_document), (page_title, apply_title), (page_language, apply_language), (page_fonts, apply_fonts),
+	(page_page, apply_page), (page_margins, apply_margins), (page_layout, apply_layout), (page_numbers, apply_numbers),
+	(page_contents, apply_contents), (page_chapters, apply_chapters),
+	(page_footnotes, apply_footnotes), (page_endnotes, apply_endnotes),
 	(page_verses, apply_verses), (page_tables, apply_tables), (page_packages, apply_packages),
 ]
 
@@ -1034,8 +1129,27 @@ def ask_import_settings(parent, name, count):
 		"Read the settings?", wx.YES_NO | wx.ICON_QUESTION, parent) == wx.YES
 
 
-def doc_settings_problem(v):
-	"""A sentence about a value that cannot work, or None."""
+LENGTH_FIELDS = (("margin_all", "All sides (Margins tab)"), ("margin_top", "Top margin"), ("margin_bottom", "Bottom margin"),
+	("margin_left", "Left margin"), ("margin_right", "Right margin"), ("bindingoffset", "Space for the binding (Margins tab)"),
+	("headsep", "Space from the header (Margins tab)"), ("footskip", "Space to the footer (Margins tab)"),
+	("paper_width", "Custom paper width (Page tab)"), ("paper_height", "Custom paper height (Page tab)"),
+	("columnsep", "Space between the columns (Document tab)"))
+
+
+def doc_settings_problem(v, w=None, dlg=None):
+	"""A sentence about a value that cannot work, or None. With the settings ``w`` and the dialog ``dlg``,
+	margins larger than the paper are found too."""
+	for key, what in LENGTH_FIELDS:
+		val = str(v.get(key, "")).strip()
+		if val and "\\" not in val:
+			err = pagesetup.length_problem(val, what)
+			if err:
+				return err
+	if w is not None and dlg is not None:
+		_lines, problems = pagesetup.page_summary(_dialog_options(dlg, w))
+		for p in problems:
+			if "larger than the paper" in p or "not a length" in p:
+				return p
 	def num(s):
 		try:
 			return float(str(s).strip())
@@ -1062,7 +1176,10 @@ def document_settings(parent, opts, title="Document Settings", extra_pages=(), o
 	``page``: the title of the tab to open first, for example "Language"."""
 	w = projmod.normalize_options(opts)
 	pages = list(extra_pages) + [mk(w) for mk, _ap in DOC_PAGES]
-	v = ask_tabs(parent, title, pages, validator=doc_settings_problem, ok_label=ok_label, page=page)
+	def check(vals, dlg=None):
+		return doc_settings_problem(vals, w, dlg)
+	check.wants_dialog = True
+	v = ask_tabs(parent, title, pages, validator=check, ok_label=ok_label, page=page)
 	if v is None:
 		return None
 	for _mk, ap in DOC_PAGES:
@@ -1090,6 +1207,206 @@ def notes_form(parent, opts):
 	apply_footnotes(w, v)
 	apply_endnotes(w, v)
 	return w
+
+
+# ------------------------------------------------------------------ tables and notes
+
+TABLE_LINES = ["grid", "booktabs", "none"]
+TABLE_ALIGNS = ["c", "l", "r", "X"]
+
+
+def ask_table(parent, allow_long=True, allow_caption=True):
+	"""Ask for the shape of a table. Returns (code with snippets.CURSOR in the first cell, packages, rows, columns) or None."""
+	from . import snippets
+
+	def check(v):
+		try:
+			r, c = int(v["rows"]), int(v["cols"])
+		except ValueError:
+			return "Rows and columns must be numbers."
+		if not (1 <= r <= 100 and 1 <= c <= 20):
+			return "Use 1 to 100 rows and 1 to 20 columns."
+		return None
+	fields = [
+		{"key": "rows", "label": "&Rows:", "default": "3"},
+		{"key": "cols", "label": "&Columns:", "default": "3"},
+		{"key": "header", "type": "check", "label": "First row is a &header", "default": True},
+		{"key": "lines", "type": "choice", "label": "&Lines:", "choices": ["Around every cell", "Book style, above and below (booktabs)", "None"], "default": 0},
+		{"key": "align", "type": "choice", "label": "Column &alignment:", "choices": ["Centred", "Left", "Right", "Wrap long text to the page width (tabularx)"], "default": 0},
+	]
+	if allow_long:
+		fields.append({"key": "long", "type": "check", "label": "Continues over &pages (longtable)", "default": False})
+	if allow_caption:
+		fields += [{"key": "caption", "label": "Ca&ption (empty = none):", "default": ""},
+			{"key": "label", "label": "Lab&el for references:", "default": ""}]
+	v = ask(parent, "Table", fields, validator=check)
+	if v is None:
+		return None
+	code, pkgs = snippets.table_code(int(v["rows"]), int(v["cols"]), v["header"], TABLE_LINES[v["lines"]], TABLE_ALIGNS[v["align"]],
+		bool(v.get("long")), v.get("caption", "").strip(), v.get("label", "").strip())
+	return code, pkgs, v["rows"], v["cols"]
+
+
+NOTE_KINDS = [("footnote", "Footnote (at the bottom of the page)"), ("endnote", "Endnote (collected at the end)")]
+
+
+def note_text_dialog(parent, body="", kind="footnote", title=None, choose_kind=False):
+	"""Write or change the text of a footnote in a box of its own. Returns (kind, text, packages) or None.
+
+	The text can run over several lines (Enter starts a new line; Tab moves to the buttons) and can hold a table."""
+	from . import notes, snippets
+	pkgs = []
+
+	def add_table(dlg):
+		# a table in a note is never a float and cannot continue over pages
+		r = ask_table(dlg, allow_long=False, allow_caption=False)
+		if r is None:
+			return
+		code, more, rows, cols = r
+		code = code.replace("\\begin{center}\n", "").replace("\n\\end{center}", "")
+		tc = dlg.ctrls["body"]
+		pos = tc.GetInsertionPoint()
+		before = tc.GetRange(0, pos)
+		if before and not before.endswith("\n"):
+			code = "\n" + code
+		first = code.index(snippets.CURSOR)
+		code = code.replace(snippets.CURSOR, "")
+		tc.WriteText(code)
+		tc.SetInsertionPoint(pos + first)
+		for p in more:
+			if p not in pkgs:
+				pkgs.append(p)
+		tc.SetFocus()
+		ui.message("Table with %s rows and %s columns inserted in the note; the cursor is in the first cell" % (rows, cols))
+
+	fields = []
+	if choose_kind:
+		fields.append({"key": "kind", "type": "choice", "label": "&Kind of note:", "choices": [l for _k, l in NOTE_KINDS], "default": 1 if kind == "endnote" else 0})
+	fields.append({"key": "body", "type": "multiline", "label": "Note &text (Enter starts a new line, Tab moves on):", "default": body,
+		"button": ("Insert a &table in the note...", add_table)})
+	v = ask(parent, title or "Footnote", fields, validator=lambda v: notes.check_body(v["body"]))
+	if v is None:
+		return None
+	k = NOTE_KINDS[v["kind"]][0] if choose_kind else kind
+	text = v["body"].replace("\r\n", "\n").replace("\r", "\n").strip("\n")
+	return k, text, pkgs
+
+
+class NotesDialog(wx.Dialog):
+	"""Every footnote and endnote of a document in one list: read, change, go to, add or delete.
+
+	``host`` gives get_text(), set_text(new_text, caret_index, label) and goto(index), and add_packages(list)."""
+
+	def __init__(self, parent, host, caret=0):
+		super().__init__(parent, title="Footnotes and Endnotes", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+		self.host = host
+		self.caret = caret
+		main = wx.BoxSizer(wx.VERTICAL)
+		self.count = wx.StaticText(self, label="")
+		main.Add(self.count, 0, wx.ALL, 6)
+		main.Add(wx.StaticText(self, label="&Footnotes and endnotes in this document (Enter changes the text):"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
+		self.list = wx.ListBox(self, size=(640, 300))
+		main.Add(self.list, 1, wx.EXPAND | wx.ALL, 6)
+		row = wx.BoxSizer(wx.HORIZONTAL)
+		for label, cb in (("&Change text...", self.on_edit), ("&Go to", self.on_goto), ("&New note at the cursor...", self.on_new),
+				("&Delete...", self.on_delete), ("C&lose", lambda e: self.EndModal(wx.ID_CANCEL))):
+			b = wx.Button(self, label=label)
+			b.Bind(wx.EVT_BUTTON, cb)
+			row.Add(b, 0, wx.ALL, 4)
+		main.Add(row, 0, wx.ALL, 4)
+		self.SetSizerAndFit(main)
+		self.SetEscapeId(wx.ID_CANCEL)
+		self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_edit)
+		self.list.Bind(wx.EVT_KEY_DOWN, self._on_key)
+		self.refresh(select_caret=True)
+		self.CentreOnScreen()
+		self.list.SetFocus()
+
+	def _on_key(self, evt):
+		k = evt.GetKeyCode()
+		if k in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+			self.on_edit(None)
+		elif k == wx.WXK_DELETE:
+			self.on_delete(None)
+		else:
+			evt.Skip()
+
+	def refresh(self, select_caret=False, keep=None):
+		from . import notes
+		text = self.host.get_text()
+		self.notes = notes.find_notes(text)
+		self.list.Set([notes.describe(text, n, notes=self.notes) for n in self.notes] or ["(no footnotes or endnotes yet: New note at the cursor adds one)"])
+		fn = sum(1 for n in self.notes if n.kind == "footnote")
+		self.count.SetLabel("%d footnote(s) and %d endnote(s)." % (fn, len(self.notes) - fn))
+		sel = 0
+		if select_caret and self.notes:
+			at = notes.note_at(self.notes, self.caret)
+			if at is not None:
+				sel = self.notes.index(at)
+			else:
+				after = [i for i, n in enumerate(self.notes) if n.start >= self.caret]
+				sel = after[0] if after else len(self.notes) - 1
+		elif keep is not None and self.notes:
+			sel = max(0, min(keep, len(self.notes) - 1))
+		self.list.SetSelection(sel)
+
+	def _current(self):
+		i = self.list.GetSelection()
+		if not self.notes or i == wx.NOT_FOUND:
+			wx.Bell()
+			ui.message("No note is selected")
+			return None, None
+		return i, self.notes[i]
+
+	def on_edit(self, evt):
+		from . import notes
+		i, n = self._current()
+		if n is None:
+			return
+		text = self.host.get_text()
+		r = note_text_dialog(self, n.body(text), n.kind, title="Change %s" % n.name())
+		if r is None:
+			return
+		_k, body, pkgs = r
+		self.host.set_text(notes.replace_body(text, n, body), n.open + 1, "%s changed" % n.name())
+		self.host.add_packages(pkgs)
+		self.refresh(keep=i)
+		self.list.SetFocus()
+
+	def on_goto(self, evt):
+		i, n = self._current()
+		if n is None:
+			return
+		self.host.goto(n.open + 1)
+		self.EndModal(wx.ID_OK)
+
+	def on_new(self, evt):
+		from . import notes
+		r = note_text_dialog(self, "", "footnote", title="New Note at the Cursor", choose_kind=True)
+		if r is None:
+			return
+		kind, body, pkgs = r
+		text = self.host.get_text()
+		at = max(0, min(self.caret, len(text)))
+		code = notes.note_code(kind, body)
+		self.host.set_text(text[:at] + code + text[at:], at + len(code), "%s inserted" % kind.capitalize())
+		self.host.add_packages(pkgs + ([("endnotes", "")] if kind == "endnote" else []))
+		self.caret = at
+		self.refresh(select_caret=True)
+		self.list.SetFocus()
+
+	def on_delete(self, evt):
+		from . import notes
+		i, n = self._current()
+		if n is None:
+			return
+		text = self.host.get_text()
+		if wx.MessageBox("Delete %s and its text?\n\n%s" % (n.name(), notes.one_line(n.body(text), 300)), "Delete Note",
+				wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
+			return
+		self.host.set_text(notes.remove(text, n), n.start, "%s deleted. Control+Z in the editor brings it back" % n.name())
+		self.refresh(keep=i)
+		self.list.SetFocus()
 
 
 # ------------------------------------------------------------------ an environment of the user's own
@@ -1392,13 +1709,14 @@ def new_project_dialog(parent, default_folder, opts):
 	])
 	pages = [first] + [mk(w) for mk, _ap in DOC_PAGES]
 
-	def check(v):
+	def check(v, dlg=None):
 		name = v["name"].strip()
 		if not name or _safe_name(name) != name:
 			return "Please type a project name without the characters < > : \" / \\ | ? *"
 		if not os.path.isdir(v["folder"].strip()):
 			return "The folder does not exist. Type an existing folder or use Browse."
-		return doc_settings_problem(v)
+		return doc_settings_problem(v, w, dlg)
+	check.wants_dialog = True
 
 	v = ask_tabs(parent, "New Project", pages, validator=check, ok_label="&Create")
 	if v is None:

@@ -97,6 +97,8 @@ SNIPPETS = [
 	# ---- notes, poem, header/footer
 	Snippet("footnote", N, "Footnote", "\\footnote{%s}" % CURSOR, shortcut="Ctrl+Shift+F"),
 	Snippet("endnote", N, "Endnote", "\\endnote{%s}" % CURSOR, pkgs=(("endnotes", ""),), shortcut="Ctrl+Shift+E"),
+	Snippet("noteedit", N, "Write or Change Footnote...", action="noteedit"),
+	Snippet("noteslist", N, "Footnotes and Endnotes List...", action="noteslist"),
 	Snippet("theendnotes", N, "Print Endnotes", "\\theendnotes\n", block=True, pkgs=(("endnotes", ""),)),
 	Snippet("marginnote", N, "Margin Note", "\\marginpar{%s}" % CURSOR),
 	Snippet("poem", N, "Verse (Poem)", action="poem", shortcut="Ctrl+Shift+V"),
@@ -276,7 +278,7 @@ def used_packages(text):
 USER_SHORTCUTS = {
 	"bold": "Ctrl+B", "itemize": "Ctrl+Shift+B", "center": "Ctrl+E", "chapter": "Ctrl+Shift+2", "cite": "Ctrl+Shift+X",
 	"description": "Ctrl+Shift+K", "emph": "Ctrl+Shift+I", "endnote": "Ctrl+Shift+E", "footnote": "Ctrl+Shift+F",
-	"notesetup": "Ctrl+Shift+F8", "huge": "Ctrl+Shift+H", "hyperlink": "Ctrl+Shift+Y", "image": "Ctrl+Shift+P",
+	"notesetup": "Ctrl+Shift+F8", "noteedit": "Alt+Shift+F8", "noteslist": "Alt+F8", "huge": "Ctrl+Shift+H", "hyperlink": "Ctrl+Shift+Y", "image": "Ctrl+Shift+P",
 	"input": "Alt+Shift+I", "math_inline": "Ctrl+Shift+M", "italic": "Ctrl+I", "justify": "Ctrl+J", "packages": "Ctrl+Shift+U",
 	"label": "Ctrl+Shift+J", "Large": "Ctrl+Shift+/", "large": "Ctrl+Shift+.", "flushleft": "Ctrl+L", "linebreak": "Ctrl+\\",
 	"mono": "Ctrl+Shift+W", "item": "Ctrl+Shift+L", "newpage": "Alt+Shift+N", "noindent": "Alt+Shift+J",

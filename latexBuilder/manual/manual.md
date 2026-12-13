@@ -88,6 +88,8 @@ All insert commands are in the Insert menu, grouped by purpose.
 ### 5.3 Notes, poems, headers and footers
 
 - Footnote **Control+Shift+F**, endnote **Control+Shift+E**, print the endnotes here, margin note.
+- Write or Change Footnote (**Alt+Shift+F8**): when the cursor is inside a footnote or endnote, its text opens in a box of its own, so you read and change the note without moving through the paragraph; elsewhere the box writes a new footnote at the cursor. The text can run over several lines (Enter starts a new line, Tab moves to the buttons), and Insert a table in the note puts a table in it (a table inside a note cannot float and cannot run over pages). OK changes the note in one step, so Control+Z brings the old text back. Braces that do not pair up are reported before anything changes.
+- Footnotes and Endnotes List (**Alt+F8**): every note of the document in one list, each with its number, its line, the last words before it and its text, and "has a table" when it holds one. The note at the cursor is selected. Enter or Change text opens the note in the box above; Go to puts the cursor in the note; New note at the cursor writes a footnote or an endnote; Delete removes a note after asking (Control+Z in the editor brings it back).
 - Poem (**Control+Shift+V**): select plain lines with blank lines between stanzas; they become a verse.
 - Header and footer: left, centre and right text of the header and footer, chosen from a list (page number, page x of y, chapter name, title, author, date) or typed.
 - Footnote and Endnote Settings (**Control+Shift+F8**) opens Document Settings on the Footnotes tab: numbering, style, size, font, layout, and on the Endnotes tab the endnote heading.
@@ -145,17 +147,21 @@ A project is its main .tex file, the one with \documentclass and \begin{document
 
 ### 7.4 Document Settings
 
-**Project, Document Settings** (**Alt+Shift+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a book is made:
+**Project, Document Settings** (**Alt+Shift+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a document is set up: what it is, its title and language, how the letters look, how the page looks, then the parts of the text:
 
-1. **Document:** the document class (book and report have chapters), two-sided printing, the table of contents.
-2. **Title:** title, subtitle, author, institution or publisher, department or series, date, whether the title is printed, then the design of the title page, extra lines and logo.
+1. **Document:** the kind of document, each with what it is for (Article: a paper or short report without chapters; Report: a thesis or long report with chapters, one-sided; Book: chapters starting on a right-hand page, two-sided), two-sided printing, one or two columns, the space and a line between the columns. Choosing Book ticks two-sided printing and choosing Article or Report unticks it; you can change it afterwards. A book that is not two-sided gets the class option oneside, because the book class prints on both sides by itself.
+2. **Title Page:** title, subtitle, author, institution or publisher, department or series, date, whether the title is printed, then the design of the title page, extra lines and logo.
 3. **Language:** the main language, the other languages of the text, hyphenation, Western or native digits and where, the language of the PDF (section 9.1).
-4. **Fonts:** the main font, the fonts for the other scripts, sans-serif and monospace fonts, the text size and scale; then fine tuning: fake italic and bold, letter spacing, bold and italic font files, and the standard font packages for pdfLaTeX.
-5. **Page:** the geometry package, paper size, custom width and height, orientation, columns.
-6. **Margins:** all sides, top, bottom, left (inner), right (outer), binding offset, header and footer distance.
-7. **Text Layout:** line spacing, paragraph indent, space between paragraphs, page number style, first page number.
-8. **Footnotes** and 9. **Endnotes:** numbering, number style, size, and the rest in the same order.
-10. **Packages:** mathematics, pictures, links; Header and footer; and last the extra preamble lines, where packages and commands written by hand are kept.
+4. **Fonts:** first the text size, each size with what it is used for (12 points: theses, reports and most documents; 11: books; 10: journals; 14 to 20: large print). **Font and size advice** explains the sizes, why Indian scripts look smaller at the same size, which fonts on this computer suit the main language (with a word on each: comes with Windows or free, book style or plain letters, bold and italic), and whether the chosen font is installed. Then the main font (Choose main font marks the suggested fonts and says what each is), font scale, fonts for the other scripts, sans-serif and monospace fonts; then fine tuning: fake italic and bold, letter spacing, bold and italic font files, and the standard font packages for pdfLaTeX.
+5. **Page:** **Ready-made page setup** with **Fill in this page setup**: thesis (A4, 2.5cm, 3.5cm on the left for binding), report or article (A4, 2.5cm), compact (A4, 2cm), three book sizes (demy octavo 14 by 21.6cm, royal octavo 15.6 by 23.4cm, A5), US Letter with 1 inch margins, large print (17 points, line spacing 1.25) and landscape A4. Fill in sets the paper, the margins and, where the setup says so, two-sided printing, the text size and the line spacing on their tabs; nothing is kept before OK. Then the paper size with its size in cm and inches and what it is used for, custom width and height, orientation, **Describe this page**, and the box that keeps the paper size and margins (untick it only for LaTeX's own wide margins).
+6. **Margins:** a line on usual margins, all sides, top, bottom, left (inner when two-sided), right (outer when two-sided), extra space for the binding, the space to the header and to the footer, and Describe this page. A length is typed with its unit (2.5cm, 25mm, 1in); a number alone counts as cm. OK refuses a value that is not a length, such as 2,5cm, and margins wider than the paper.
+7. **Text Layout:** line spacing (1.5 is usual for a thesis), first-line indent, space between paragraphs.
+8. **Page Numbers:** numbering of the front matter and the main matter, the first page number, and Header and footer (it adds the lines to Extra preamble lines on the Packages tab).
+9. **Contents** and 10. **Chapters:** the table of contents and lists, the chapter and section words and headings.
+11. **Footnotes:** the keys for writing and listing notes, numbering, number style, size (each size with its points for the chosen text size: with 12-point text the usual footnote is 10 points), font, layout, space, rule, bottom of the page. 12. **Endnotes:** the same for endnotes.
+13. **Verses and Quotations**, 14. **Tables**, and 15. **Packages:** mathematics, pictures, links, and last the extra preamble lines, where packages and commands written by hand are kept.
+
+**Describe this page** (Page and Margins tabs) says in words what the settings give, before anything is built: the paper in cm and inches, one- or two-sided, the four margins (inner and outer when two-sided), the text area, about how many lines fit on a full page and how many letters on a line, and the footnote size. It warns about margins under 1cm (printers may cut the text), lines longer than about 90 letters (tiring to read) or shorter than about 35 (many broken words), and margins wider than the paper. The numbers are estimates for English text; Indian scripts fit fewer letters on a line.
 
 Document Settings keep the settings in a file of their own, so the main file stays short: the class, \input of the settings file, title, author and date. A project made with Project, New Project starts that way. For any other saved main file, the first Apply moves the settings into Macros/Macros.tex (or Macros/Settings.tex when a Macros.tex of your own is already there; it is never overwritten, and an \input of it is kept in the settings file). After that, Document Settings read and rewrite both files, and the review shows both. An untitled document keeps its preamble until it is saved. Lines of your own in Macros/Macros.tex (packages, \newcommand, environments) are kept: they appear in the Extra preamble lines box. The Package Manager, inserting with packages, New Environment and Header and Footer also write to Macros/Macros.tex. Building while Macros/Macros.tex is open builds its main file.
 
@@ -247,7 +253,8 @@ LaTeX Builder reads the document before Pandoc does and chooses the options for 
 - All parts brought in with \input, \include and \subfile are joined, and problems are reported in the original file and line.
 - Citations: the .bib files are found and formatted with citeproc. Numeric styles (plain, unsrt, IEEE, biblatex numeric and others) use a numeric style; others use Pandoc's default; a .csl file chosen in Preferences overrides both. The references appear where \printbibliography or \bibliography is. A thebibliography list is numbered and its citations replaced by the numbers. Without any bibliography, citations show their keys.
 - Equations are numbered like in the PDF, and \ref, \eqref, \autoref and \cref show the numbers. Figure and table captions are numbered and references to them are filled in.
-- Table of contents (with its depth), numbered headings, page breaks from \newpage and \clearpage, alignment, endnotes as footnotes.
+- Table of contents (with its depth), numbered headings, page breaks from \newpage and \clearpage, alignment, endnotes as footnotes (also when Document Settings turn all footnotes into endnotes).
+- Tables inside footnotes are kept in the Word file, also when a table is the last thing in the note (Word and LibreOffice need a paragraph after a table, so an empty one is added).
 - Pictures named without an extension or in a \graphicspath folder are found; PDF pictures are replaced by a PNG or JPG of the same name when there is one.
 - Language and fonts: Indian text gets the right font in Word; HTML and EPUB get the language.
 - Commands that Pandoc cannot convert are listed as warnings with their line, so you know what is missing from the Word file.
@@ -395,6 +402,8 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 
 - Footnote: **Ctrl+Shift+F**
 - Endnote: **Ctrl+Shift+E**
+- Write or Change Footnote: **Alt+Shift+F8**
+- Footnotes and Endnotes List: **Alt+F8**
 - Verse (Poem): **Ctrl+Shift+V**
 
 ### Insert Page and Document
