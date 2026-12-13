@@ -45,21 +45,27 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          $v = (Select-String -Path latexBuilder/editor.py -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
-          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*") { $v = $env:GITHUB_REF_NAME.Substring(1) }
+          $v = (Get-Content latexBuilder/version.txt -Raw).Trim()
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "latexBuilder/version.txt must hold only a number such as 2.7.0, not '$v'"; exit 1 }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -like "v*" -and $env:GITHUB_REF_NAME.Substring(1) -ne $v) {
+            Write-Error "The tag $($env:GITHUB_REF_NAME) does not match latexBuilder/version.txt ($v). Raise the number in version.txt first, then tag."; exit 1 }
           "version=$v" >> $env:GITHUB_OUTPUT
           "Version $v"
 
       - name: Program (PyInstaller)
-        run: python -m PyInstaller --noconfirm --clean --windowed --name LaTeXBuilder --collect-all accessible_output2 --add-data "latexBuilder\manual;latexBuilder\manual" app.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --name LaTeXBuilder --collect-all accessible_output2 --add-data "latexBuilder\manual;latexBuilder\manual" --add-data "latexBuilder\version.txt;latexBuilder" app.py
 
       - name: Installer (NSIS)
         shell: pwsh
         run: |
           $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress; $nsis = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
-          & $nsis /V3 /DVERSION=${{ steps.ver.outputs.version }} installer.nsi
+          if (-not (Test-Path dist\LaTeXBuilder\_internal\latexBuilder\version.txt)) { Write-Error "version.txt is not in the program folder"; exit 1 }
+          # installer.nsi reads the number from latexBuilder\version.txt itself
+          & $nsis /V3 installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "installer_output\LaTeXBuilder-Setup-${{ steps.ver.outputs.version }}.exe"
+          if (-not (Test-Path $exe)) { Write-Error "$exe was not made"; exit 1 }
 
       - name: Upload the unsigned installer
         id: upload-unsigned

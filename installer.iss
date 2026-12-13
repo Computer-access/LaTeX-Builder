@@ -2,7 +2,8 @@
 ; Build the program first (build_exe.bat), then compile this file (build_installer.bat).
 
 #define MyAppName "LaTeX Builder"
-#define MyAppVersion "2.6.0"
+; the version number is in latexBuilder\version.txt
+#define MyAppVersion Trim(FileRead(FileOpen(AddBackslash(SourcePath) + "latexBuilder\version.txt")))
 #define MyAppExeName "LaTeXBuilder.exe"
 
 [Setup]

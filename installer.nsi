@@ -12,8 +12,9 @@
 Unicode true
 ManifestDPIAware true
 
+; the version number is in latexBuilder\version.txt (build_nsis.bat /DVERSION=... can override it)
 !ifndef VERSION
-  !define VERSION "2.6.0"
+  !define /file VERSION "latexBuilder\version.txt"
 !endif
 !define APPNAME "LaTeX Builder"
 !define EXENAME "LaTeXBuilder.exe"

@@ -16,7 +16,7 @@ if /i not "%~1"=="nopip" (
     goto fail
   )
 )
-python -m PyInstaller --noconfirm --clean --windowed --name LaTeXBuilder --collect-all accessible_output2 --add-data "latexBuilder\manual;latexBuilder\manual" app.py
+python -m PyInstaller --noconfirm --clean --windowed --name LaTeXBuilder --collect-all accessible_output2 --add-data "latexBuilder\manual;latexBuilder\manual" --add-data "latexBuilder\version.txt;latexBuilder" app.py
 if errorlevel 1 (
   echo PyInstaller reported an error. Read the lines above.
   goto fail
