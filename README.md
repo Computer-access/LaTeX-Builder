@@ -1,9 +1,10 @@
-# LaTeX Builder 2.6.0 (stand-alone)
+# LaTeX Builder (stand-alone)
 
 An accessible editor, checker and builder for LaTeX documents, as an ordinary Windows program, for blind and sighted users.
 It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
 
-## Fixes after 2.6.0
+## What is new in 2.7.0
+- The version number is now in one file, latexBuilder\version.txt, which the program, the build files, both installers and the GitHub build read (see "The version number" below).
 - MiKTeX or Pandoc not installed: at start, and when a build needs it, LaTeX Builder says which program is missing and offers to install it with the Windows Package Manager (winget), to open its download page, or to choose where it is installed. Tools, Get MiKTeX or Pandoc offers the same at any time; the question at start can be turned off.
 - Page setup that can be understood without seeing the page: Document Settings have ready-made page setups (thesis, report, compact, three book sizes, US Letter, large print, landscape) and Describe this page, which says the paper in cm and inches, the margins, the text area, about how many lines and letters fit, and warns about margins that printers cut, lines that are too long or short, and margins wider than the paper. Paper sizes say their size and use; margin boxes say what is usual; OK refuses lengths such as 2,5cm.
 - Fonts and sizes explained: each text size says what it is for, Font and size advice tells which fonts on this computer suit the language and what each one is, and footnote sizes give their points for the chosen text size.
@@ -19,7 +20,7 @@ It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other forma
 - Alt+letters that were used twice in a dialog: Commands and keyboard shortcuts (Commands list, Change shortcut and Reset this command), Errors and Warnings (list and Explanation), Title Page (Insert and Institution), New Environment (Create and Colour).
 - Find, Find Previous and Find in Project with Match case off use a case-insensitive search that cannot shift the found place; jumping to a hit of Find in Project no longer asks about importing settings.
 
-## What is new in 2.5.1
+## What was new in 2.5.1
 - Clearer settings: the list of other languages leaves out the main language; the Extra preamble lines box says what belongs there; footnote and endnote sizes are named plainly; empty values explained for fake italic, the Word template and the references heading; margins say that Top, Bottom, Left and Right override All sides.
 - Build files: build_all.bat makes the program and the installer in one go; build_exe.bat, build_nsis.bat and build_installer.bat work from any folder and stop with a message when a step fails (build_exe.bat nopip skips the Python package update); run_from_source.bat works from a shortcut.
 
@@ -79,23 +80,30 @@ It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other forma
 2. In a command prompt in this folder run: `python -m pip install wxPython accessible-output2`
 3. Start it with `run_from_source.bat`, or `python app.py`. A .tex file name can follow it.
 
+## The version number
+The version number is in one file: `latexBuilder\version.txt`. It holds only the number, such as `2.6.0`, with nothing else in the file. To raise the version:
+1. Open `latexBuilder\version.txt` in Notepad, change the number (for example to `2.7.0`) and save.
+2. Commit and push it. Then build as below, or on GitHub push a tag with the same number and a v in front (`v2.7.0`) to make a release.
+
+The program (Help, About and the log), `build_exe.bat`, `build_nsis.bat`, `build_all.bat`, `installer.nsi`, `installer.iss` and the GitHub build all read it from that file, so nothing else needs to change. The GitHub build stops with a message when the file holds something other than a number like 2.7.0, or when a tag does not match it.
+
 ## Making LaTeXBuilder.exe and an installer
-Run `build_all.bat` to make the program and the NSIS installer in one go (`build_all.bat 2.6.0` for another version number, `build_all.bat 2.5.1 nopip` to skip updating the Python packages).
+Run `build_all.bat` to make the program and the NSIS installer in one go, with the number in `latexBuilder\version.txt` (`build_all.bat "" nopip` skips updating the Python packages).
 Or step by step: `build_exe.bat` makes `dist\LaTeXBuilder\LaTeXBuilder.exe` (the whole folder can be copied anywhere), then `build_nsis.bat` makes the installer.
 
 ### Installer with NSIS (from cmd)
 1. Install NSIS 3 from https://nsis.sourceforge.io
-2. Open cmd in this folder and run `build_exe.bat`, then `build_nsis.bat` (or `build_nsis.bat 2.0.1` for another version number).
-   Without the batch file: `"C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=2.5.1 installer.nsi`
-3. The installer is `installer_output\LaTeXBuilder-Setup-2.5.1.exe`.
+2. Open cmd in this folder and run `build_exe.bat`, then `build_nsis.bat` (`build_nsis.bat 2.7.0` uses another number for this installer only; the program still shows the number in version.txt).
+   Without the batch file: `"C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi`
+3. The installer is `installer_output\LaTeXBuilder-Setup-<version>.exe`, for example `LaTeXBuilder-Setup-2.6.0.exe`.
 
 It installs for the current user without administrator rights, or for all users (the installer asks when you are an administrator), and has: Start menu shortcuts, an optional desktop shortcut, the Open with entry for .tex files, optional opening of old .texproj files, an entry in Apps and features with an uninstaller, and a note at the end if MiKTeX or Pandoc is missing. The program always goes into its own folder named LaTeX Builder. Uninstalling keeps your settings in %APPDATA%\LaTeXBuilder.
-Silent install: `LaTeXBuilder-Setup-2.5.1.exe /S` (for all users: `/S /AllUsers`, another folder: `/D=C:\Tools\LaTeX Builder` as the last option). Silent uninstall: `Uninstall.exe /S`.
+Silent install: `LaTeXBuilder-Setup-2.6.0.exe /S` (for all users: `/S /AllUsers`, another folder: `/D=C:\Tools\LaTeX Builder` as the last option). Silent uninstall: `Uninstall.exe /S`.
 
 ### Installer with Inno Setup (alternative)
-For an installer, install Inno Setup 6 (https://jrsoftware.org/isdl.php) and run `build_installer.bat`. It uses `installer.iss` and creates `installer_output\LaTeXBuilder-Setup-2.5.1.exe`.
+For an installer, install Inno Setup 6 (https://jrsoftware.org/isdl.php) and run `build_installer.bat`. It uses `installer.iss` and creates `installer_output\LaTeXBuilder-Setup-<version>.exe`.
 The installer works for the current user without administrator rights (or for all users if you choose), adds a Start menu shortcut, an optional desktop shortcut, an Open with entry for .tex, an uninstaller, and says at the end if MiKTeX or Pandoc is missing.
-Silent install: `LaTeXBuilder-Setup-2.5.1.exe /VERYSILENT /SUPPRESSMSGS`.
+Silent install: `LaTeXBuilder-Setup-2.6.0.exe /VERYSILENT /SUPPRESSMSGS`.
 No Windows PC with Python? Upload this folder to a GitHub repository, open Actions, run "Build Windows program and installer", and download the result.
 
 ## Speech
