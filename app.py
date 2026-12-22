@@ -20,7 +20,7 @@ DEFAULT_CONFIG = {
 	"passes": 2, "auto_install": True, "timeout": 600, "latex_dir": "", "pandoc_path": "", "aux_folder": "build",
 	"run_bib": True, "run_index": True, "box_warnings": "overfull", "check_first": False,
 	"auto_fonts": True, "script_fonts": {},
-	"autosave_seconds": 15, "confirm": "full", "beeps": True, "reminders": True, "ask_missing_tools": True,
+	"autosave_seconds": 15, "confirm": "full", "beeps": True, "reminders": True, "whole_letters": True, "ask_missing_tools": True,
 	"editor_font_face": "", "editor_font_size": 12, "theme": "default", "word_wrap": True, "shortcuts": {},
 	"csl_path": "", "references_title": "", "reference_docx": "", "word_numbering": True, "pandoc_extra": "", "project_open": "main",
 	"remember_position": True, "reopen_session": False, "default_options": {}, "positions": {}, "session": {},

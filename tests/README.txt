@@ -10,3 +10,5 @@ gui_focus.py      files from a second start open (also after a dialog closes); t
 gui_page_notes.py Document Settings tab order and access keys, ready-made page setups, Describe this page, length checks, one- and two-sided books, the footnote box and list, footnote tables in Word
 gui_missing_tools.py MiKTeX or Pandoc not installed: the dialog, its buttons and access keys, download page, choosing the folder, the question at start, the end of an install, a build that offers it (winget is not run)
 test_version.py   the version number comes from latexBuilder\version.txt, and the build files read it from there
+gui_editor_letters.py whole Indian letters on Left/Right/Backspace, Alt+Down repeating the last jump, the Elements list, installing without winget (nothing downloaded)
+run_quick.py      runs the quick tests one after another; ..\test.cmd calls it and writes everything to test_output.txt

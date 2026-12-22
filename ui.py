@@ -1,15 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Speech output for the program: speaks through a running screen reader when possible."""
+"""Speech output for the program: speaks through a running screen reader when possible.
+
+The screen reader is called from a thread of its own, so a key press never waits for it: a call into
+NVDA takes 30 to 50 ms, and NVDA answers only after it has finished its own work for the key. A message
+that interrupts drops the messages still waiting before it.
+"""
 
 import ctypes
 import os
 import sys
+import threading
 
 sink = None  # optional callable(text), for example the status bar of the window
 _backend = None
 _tried = False
 _ao = None
 _dll = None
+_lock = threading.Condition()
+_queue = []  # (text, interrupt)
+_thread = None
 
 
 def _base_dirs():
@@ -45,28 +54,56 @@ def _init():
 						_dll = None
 
 
+def _say(text, interrupt):
+	if _ao:
+		for o in _ao:
+			try:
+				if o.is_active():
+					o.speak(text, interrupt=interrupt)
+					return
+			except Exception:
+				continue
+	if _dll is not None and _dll.nvdaController_testIfRunning() == 0:
+		if interrupt:
+			_dll.nvdaController_cancelSpeech()
+		_dll.nvdaController_speakText(ctypes.c_wchar_p(text))
+
+
+def _worker():
+	if sys.platform == "win32":
+		try:
+			ctypes.windll.ole32.CoInitialize(None)  # some screen readers are reached through COM
+		except Exception:
+			pass
+	_init()
+	while True:
+		with _lock:
+			while not _queue:
+				_lock.wait()
+			text, interrupt = _queue.pop(0)
+		try:
+			_say(text, interrupt)
+		except Exception:
+			pass
+
+
 def message(text, *args, **kwargs):
-	"""Speak ``text`` (and show it through ``sink``)."""
+	"""Speak ``text`` (and show it through ``sink``). interrupt=False lets the screen reader finish first."""
+	global _thread
 	if not text:
 		return
 	text = str(text)
+	interrupt = kwargs.get("interrupt", True)
 	if sink:
 		try:
 			sink(text)
 		except Exception:
 			pass
-	_init()
-	try:
-		if _ao:
-			for o in _ao:
-				try:
-					if o.is_active():
-						o.speak(text, interrupt=True)
-						return
-				except Exception:
-					continue
-		if _dll is not None and _dll.nvdaController_testIfRunning() == 0:
-			_dll.nvdaController_cancelSpeech()
-			_dll.nvdaController_speakText(ctypes.c_wchar_p(text))
-	except Exception:
-		pass
+	with _lock:
+		if interrupt:
+			del _queue[:]
+		_queue.append((text, interrupt))
+		if _thread is None:
+			_thread = threading.Thread(target=_worker, name="speech", daemon=True)
+			_thread.start()
+		_lock.notify()

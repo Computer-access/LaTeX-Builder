@@ -336,18 +336,19 @@ def browse_dir(key):
 TOOL_ACTIONS = ("install", "page", "folder", "later")
 
 
-def missing_tool_text(key, can_install, at_start=False):
+def missing_tool_text(key, has_winget, at_start=False):
 	"""What the dialog says when MiKTeX (key "latex") or Pandoc (key "pandoc") was not found."""
 	t = builder.TOOLS[key]
 	lines = ["%s was not found on this computer. LaTeX Builder needs it for %s." % (t["name"], t["for"])]
 	if at_start:
 		lines.append("You can still write and edit documents without it.")
-	if can_install:
-		lines.append("Install now downloads and installs %s with the Windows Package Manager (winget). "
-			"It is free; installing it accepts its licence. Windows may ask for permission, and it can take several minutes. "
-			"LaTeX Builder tells you when it is finished." % t["name"])
+	if has_winget:
+		how = "with the Windows Package Manager (winget); if that fails, LaTeX Builder downloads the official installer itself"
 	else:
-		lines.append("The Windows Package Manager (winget) was not found, so LaTeX Builder cannot install it for you.")
+		how = "by downloading the official installer (%s) to your Downloads folder, checking it and running it" % (
+			"about 150 MB" if key == "latex" else "about 40 MB")
+	lines.append("Install now installs %s for you only, %s. It is free; installing it accepts its licence. "
+		"Windows may ask for permission, and it can take several minutes. LaTeX Builder tells you when it is finished." % (t["name"], how))
 	lines.append("Open the download page opens %s in your web browser, so you can download and install it yourself." % t["url"])
 	lines.append("If %s is already installed in another folder, choose that %s." % (t["name"], "folder (the one with pdflatex.exe)" if key == "latex" else "program (pandoc.exe)"))
 	return "\n".join(lines)
@@ -356,12 +357,12 @@ def missing_tool_text(key, can_install, at_start=False):
 class MissingToolDialog(wx.Dialog):
 	"""Offers to install MiKTeX or Pandoc, open its download page, or point to where it is."""
 
-	def __init__(self, parent, key, can_install, at_start=False):
+	def __init__(self, parent, key, has_winget, at_start=False):
 		t = builder.TOOLS[key]
 		super().__init__(parent, title="%s is not installed" % t["name"])
 		self.action = "later"
 		main = wx.BoxSizer(wx.VERTICAL)
-		text = missing_tool_text(key, can_install, at_start)
+		text = missing_tool_text(key, has_winget, at_start)
 		# a read-only text box as well as the plain text: the screen reader reads the text when the dialog opens,
 		# and the box lets the user read it again line by line
 		main.Add(wx.StaticText(self, label=text.split("\n")[0]), 0, wx.ALL, 8)
@@ -373,8 +374,6 @@ class MissingToolDialog(wx.Dialog):
 		labels = [("install", "&Install now"), ("page", "&Open the download page"),
 			("folder", "&Choose the folder..." if key == "latex" else "&Choose the program..."), ("later", "&Not now")]
 		for action, label in labels:
-			if action == "install" and not can_install:
-				continue
 			b = wx.Button(self, wx.ID_CANCEL if action == "later" else wx.ID_ANY, label=label)
 			b.Bind(wx.EVT_BUTTON, lambda evt, a=action: self._pick(a))
 			row.Add(b, 0, wx.ALL, 4)
@@ -395,10 +394,10 @@ class MissingToolDialog(wx.Dialog):
 		self.EndModal(wx.ID_OK if action != "later" else wx.ID_CANCEL)
 
 
-def missing_tool_dialog(parent, key, can_install, at_start=False):
+def missing_tool_dialog(parent, key, has_winget, at_start=False):
 	"""Returns (action, ask_at_start): action is one of TOOL_ACTIONS."""
 	logger.log("dialog: %s missing" % key)
-	dlg = MissingToolDialog(parent, key, can_install, at_start)
+	dlg = MissingToolDialog(parent, key, has_winget, at_start)
 	try:
 		dlg.ShowModal()
 		return dlg.action, dlg.ask_again.GetValue()
@@ -742,7 +741,7 @@ def page_title(w):
 		tp["tp_institution"], tp["tp_department"],
 	] + date_fields(w["date"]) + [
 		{"key": "maketitle", "type": "check", "label": "&Print the title at the start", "default": w["maketitle"]},
-		tp["titlepage_template"], tp["tp_extra"], tp["tp_logo"],
+		tp["tp_extra"], tp["tp_logo"], tp["titlepage_template"],
 	])
 
 
@@ -884,25 +883,6 @@ def _sync_twoside(dlg):
 		ui.message("Two-sided printing %s" % ("ticked, as usual for books" if book else "not ticked"))
 
 
-def page_document(w):
-	return ("Document", [
-		{"key": "documentclass", "type": "choice", "label": "Kind of &document:", "choices": [pagesetup.CLASS_LABELS[c] for c in projmod.CLASSES],
-			"default": _idx(projmod.CLASSES, w["documentclass"]), "on_change": _sync_twoside},
-		{"key": "twoside", "type": "check", "label": "&Two-sided printing (left and right pages mirror each other; usual for books)", "default": w["twoside"]},
-		{"key": "columns", "type": "choice", "label": "&Columns of text:", "choices": ["One column", "Two columns (journals, dictionaries)"], "default": 1 if str(w["columns"]) == "2" else 0},
-		{"key": "columnsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space &between the two columns (empty = 0.35cm):", "default": w["columnsep"]},
-		{"key": "columnrule", "type": "check", "label": "&Line between the two columns", "default": w["columnrule"]},
-	])
-
-
-def apply_document(w, v):
-	w["documentclass"] = projmod.CLASSES[v["documentclass"]]
-	w["twoside"] = bool(v["twoside"])
-	w["columns"] = "2" if v["columns"] == 1 else "1"
-	w["columnsep"] = v["columnsep"].strip()
-	w["columnrule"] = bool(v["columnrule"])
-
-
 def _dialog_options(dlg, w):
 	"""The settings as they stand in the open Document Settings window."""
 	o = copy.deepcopy(w)
@@ -940,25 +920,37 @@ def _fill_preset(dlg):
 	for k, val in vals.items():
 		_set_ctrl(dlg, k, val)
 	_set_ctrl(dlg, "use_geometry", True)
-	wx.MessageBox("Filled in: %s.\n\nThe paper is set on this tab and the margins on the Margins tab%s. "
-		"Describe this page tells what it gives. Nothing is saved until you press OK." % (label, " (two-sided printing on the Document tab)" if "twoside" in vals else ""),
+	wx.MessageBox("Filled in: %s.\n\nThe paper%s is set on this tab and the margins on the Margins tab. "
+		"Describe this page tells what it gives. Nothing is saved until you press OK." % (label, " and two-sided printing" if "twoside" in vals else ""),
 		"Page Setup", wx.OK | wx.ICON_INFORMATION, dlg)
 
 
 def page_page(w):
+	"""The kind of document, the paper and the columns; the ready-made page setups last."""
 	return ("Page", [
-		{"key": "_preset", "type": "choice", "label": "&Ready-made page setup (choose one, then press Fill in):", "choices": [l for l, _v in pagesetup.PRESETS], "default": 0,
-			"button": ("F&ill in this page setup", _fill_preset)},
+		{"key": "documentclass", "type": "choice", "label": "&Kind of document:", "choices": [pagesetup.CLASS_LABELS[c] for c in projmod.CLASSES],
+			"default": _idx(projmod.CLASSES, w["documentclass"]), "on_change": _sync_twoside},
+		{"key": "twoside", "type": "check", "label": "&Two-sided printing (left and right pages mirror each other; usual for books)", "default": w["twoside"]},
 		{"key": "paper", "type": "choice", "label": "&Paper size:", "choices": [projmod.PAPER_LABELS[p] for p in projmod.PAPERS], "default": _idx(projmod.PAPERS, w["paper"])},
 		{"key": "paper_width", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom paper &width (only for Custom size; empty = 21cm):", "default": w["paper_width"]},
 		{"key": "paper_height", "type": "combo", "choices": PAPERSIZE_CHOICES, "label": "Custom paper &height (only for Custom size; empty = 29.7cm):", "default": w["paper_height"]},
 		{"key": "orientation", "type": "choice", "label": "&Orientation:", "choices": ["Portrait: higher than wide (usual)", "Landscape: wider than high (wide tables)"], "default": _idx(projmod.ORIENTATIONS, w["orientation"])},
+		{"key": "columns", "type": "choice", "label": "&Columns of text:", "choices": ["One column", "Two columns (journals, dictionaries)"], "default": 1 if str(w["columns"]) == "2" else 0},
+		{"key": "columnsep", "type": "combo", "choices": SMALL_DIM_CHOICES, "label": "Space &between the two columns (empty = 0.35cm):", "default": w["columnsep"]},
+		{"key": "columnrule", "type": "check", "label": "&Line between the two columns", "default": w["columnrule"]},
+		{"key": "use_geometry", "type": "check", "label": "&Use the paper size and margins set here (geometry package; untick only to keep LaTeX's own wide margins)", "default": w["use_geometry"]},
 		{"key": "_describe", "type": "button", "label": "&Describe this page...", "callback": _describe_page_button(w)},
-		{"key": "use_geometry", "type": "check", "label": "Use the paper size and margins set here (geometry package; untick only to keep LaTeX's own wide margins)", "default": w["use_geometry"]},
+		{"key": "_preset", "type": "choice", "label": "&Ready-made page setup (choose one, then press Fill in):", "choices": [l for l, _v in pagesetup.PRESETS], "default": 0,
+			"button": ("F&ill in this page setup", _fill_preset)},
 	])
 
 
 def apply_page(w, v):
+	w["documentclass"] = projmod.CLASSES[v["documentclass"]]
+	w["twoside"] = bool(v["twoside"])
+	w["columns"] = "2" if v["columns"] == 1 else "1"
+	w["columnsep"] = v["columnsep"].strip()
+	w["columnrule"] = bool(v["columnrule"])
 	w["use_geometry"] = bool(v["use_geometry"])
 	w["paper"] = projmod.PAPERS[v["paper"]]
 	w["paper_width"], w["paper_height"] = v["paper_width"].strip(), v["paper_height"].strip()
@@ -1184,13 +1176,13 @@ def apply_tables(w, v):
 	w["row_spacing"] = v["row_spacing"].strip()
 
 
-# the tabs of Document Settings, in the order a document is set up: what kind of document and its title, the language and
-# fonts, the page and its margins, the text, page numbers, contents and chapters, the notes, verses and quotations,
-# tables, and packages last
+# the tabs of Document Settings, in the order a book is set up (the user's instruction of 28/11): the language and fonts,
+# the page, its numbers and margins, the text, the title page, contents and chapters, the notes, verses and
+# quotations, tables, and packages last
 DOC_PAGES = [
-	(page_document, apply_document), (page_title, apply_title), (page_language, apply_language), (page_fonts, apply_fonts),
-	(page_page, apply_page), (page_margins, apply_margins), (page_layout, apply_layout), (page_numbers, apply_numbers),
-	(page_contents, apply_contents), (page_chapters, apply_chapters),
+	(page_language, apply_language), (page_fonts, apply_fonts),
+	(page_page, apply_page), (page_numbers, apply_numbers), (page_margins, apply_margins), (page_layout, apply_layout),
+	(page_title, apply_title), (page_contents, apply_contents), (page_chapters, apply_chapters),
 	(page_footnotes, apply_footnotes), (page_endnotes, apply_endnotes),
 	(page_verses, apply_verses), (page_tables, apply_tables), (page_packages, apply_packages),
 ]
@@ -1208,7 +1200,7 @@ LENGTH_FIELDS = (("margin_all", "All sides (Margins tab)"), ("margin_top", "Top 
 	("margin_left", "Left margin"), ("margin_right", "Right margin"), ("bindingoffset", "Space for the binding (Margins tab)"),
 	("headsep", "Space from the header (Margins tab)"), ("footskip", "Space to the footer (Margins tab)"),
 	("paper_width", "Custom paper width (Page tab)"), ("paper_height", "Custom paper height (Page tab)"),
-	("columnsep", "Space between the columns (Document tab)"))
+	("columnsep", "Space between the columns (Page tab)"))
 
 
 def doc_settings_problem(v, w=None, dlg=None):
@@ -1603,6 +1595,7 @@ def preferences_dialog(frame):
 			{"key": "confirm", "type": "choice", "label": "After &inserting, say:", "choices": ["What was inserted", "Only the name", "Nothing"], "default": {"full": 0, "short": 1, "none": 2}.get(cfg.get("confirm", "full"), 0)},
 			{"key": "beeps", "type": "check", "label": "&Tones when a build starts and ends", "default": cfg.get("beeps", True)},
 			{"key": "reminders", "type": "check", "label": "Say \"Still building\" every 15 &seconds", "default": cfg.get("reminders", True)},
+			{"key": "whole_letters", "type": "check", "label": "Move by &whole letters in Indian scripts and say them whole (ಕಾ, ಕ್ಷ)", "default": cfg.get("whole_letters", True)},
 		]),		("Keyboard", [
 			{"key": "_keys", "type": "button", "label": "&Change keyboard shortcuts...", "callback": shortcuts},
 		]),		("Build", [
@@ -1638,7 +1631,7 @@ def preferences_dialog(frame):
 	if v is None:
 		return False
 	cfg["project_open"] = "main" if v["project_open"] == 0 else "files"
-	for k in ("remember_position", "reopen_session", "ask_import", "word_wrap", "auto_install", "run_bib", "run_index", "check_first", "auto_fonts", "word_numbering", "beeps", "reminders", "ask_missing_tools"):
+	for k in ("remember_position", "reopen_session", "ask_import", "word_wrap", "auto_install", "run_bib", "run_index", "check_first", "auto_fonts", "word_numbering", "beeps", "reminders", "whole_letters", "ask_missing_tools"):
 		cfg[k] = bool(v[k])
 	for k in ("autosave_seconds", "editor_font_size", "timeout"):
 		cfg[k] = int(str(v[k]).strip())
@@ -2067,6 +2060,9 @@ class ManualDialog(wx.Dialog):
 		focus_dialog(self, self.tree, "User manual. Use the arrow keys in the contents, Tab to read the text.")
 
 	def on_select(self, evt):
+		# Windows sends a last selection event while the window is being destroyed
+		if not self or not self.tree or self.IsBeingDeleted() or not evt.GetItem().IsOk():
+			return
 		i = self.tree.GetItemData(evt.GetItem())
 		if i is None:
 			return

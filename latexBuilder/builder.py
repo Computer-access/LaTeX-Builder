@@ -140,6 +140,176 @@ def winget_install(key, job=None, timeout=1800):
 		return False, "winget could not be started: %s" % exc
 
 
+# ---- installing without winget: LaTeX Builder downloads the installer itself
+# Where the installer is and its SHA-256 come from the winget package list on GitHub (microsoft/winget-pkgs), which
+# names the official download (miktex.org, github.com/jgm/pandoc). The file is run only when its SHA-256 matches.
+
+WINGET_PKGS = "https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/%s"
+WINGET_RAW = "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/manifests/%s/%s/%s.installer.yaml"
+MANIFEST_DIRS = {"latex": "m/MiKTeX/MiKTeX", "pandoc": "j/JohnMacFarlane/Pandoc"}
+OFFICIAL_HOSTS = {"latex": ("miktex.org",), "pandoc": ("github.com",)}
+USER_AGENT = "LaTeXBuilder (installer download)"
+
+
+def _fetch(url, timeout=30):
+	import urllib.request
+	req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+	with urllib.request.urlopen(req, timeout=timeout) as r:
+		return r.read()
+
+
+def _version_key(v):
+	return [int(x) if x.isdigit() else -1 for x in re.split(r"[.\-]", v)]
+
+
+def parse_installers(yaml_text):
+	"""The installers of a winget installer manifest: a list of dicts with Architecture, InstallerType, Scope,
+	InstallerUrl and InstallerSha256 (top-level values are inherited). Only the simple YAML winget uses."""
+	top, items, cur, in_list = {}, [], None, False
+	for raw in yaml_text.splitlines():
+		line = raw.split(" #")[0].rstrip() if not raw.lstrip().startswith("#") else ""
+		if not line.strip():
+			continue
+		if line.startswith("Installers:"):
+			in_list = True
+			continue
+		m = re.match(r"^(\s*)(-\s+)?([A-Za-z0-9]+):\s*(.*)$", line)
+		if not m:
+			continue
+		indent, dash, key, val = len(m.group(1)), m.group(2), m.group(3), m.group(4).strip().strip("'\"")
+		if in_list and indent == 0 and not dash:
+			in_list = False
+		if in_list and dash and indent == 0:
+			cur = {}
+			items.append(cur)
+		if in_list and cur is not None and indent <= 2:
+			if val:
+				cur[key] = val
+		elif not in_list and indent == 0 and val:
+			top[key] = val
+	out = []
+	for it in items:
+		d = dict((k, top[k]) for k in ("InstallerType", "Scope") if k in top)
+		d.update(it)
+		out.append(d)
+	return out
+
+
+def pick_installer(key, installers):
+	"""The installer LaTeX Builder runs: 64-bit, for this user only (no administrator needed), an .exe for MiKTeX
+	and the .msi for Pandoc; or None."""
+	want = "exe" if key == "latex" else "wix"
+	for scope in ("user", "", "machine"):
+		for it in installers:
+			if it.get("Architecture") != "x64" or it.get("InstallerType", "").lower() not in (want, "msi"):
+				continue
+			if it.get("Scope", "") != scope or not it.get("InstallerUrl") or not it.get("InstallerSha256"):
+				continue
+			host = re.sub(r"^https://([^/]+)/.*$", r"\1", it["InstallerUrl"]).lower()
+			if not it["InstallerUrl"].lower().startswith("https://") or not any(host == h or host.endswith("." + h) for h in OFFICIAL_HOSTS[key]):
+				continue
+			return it
+	return None
+
+
+def latest_installer(key):
+	"""(version, url, sha256) of the newest MiKTeX or Pandoc installer. Raises an error with a plain message."""
+	import json
+	path = MANIFEST_DIRS[key]
+	try:
+		names = [e.get("name", "") for e in json.loads(_fetch(WINGET_PKGS % path).decode("utf-8")) if e.get("type") == "dir"]
+	except Exception as exc:
+		raise RuntimeError("The list of %s versions could not be read from GitHub: %s" % (TOOLS[key]["name"], exc))
+	pkg = TOOLS[key]["winget"]
+	for v in sorted(names, key=_version_key, reverse=True)[:3]:
+		try:
+			it = pick_installer(key, parse_installers(_fetch(WINGET_RAW % (path, v, pkg)).decode("utf-8")))
+		except Exception:
+			it = None
+		if it:
+			return v, it["InstallerUrl"], it["InstallerSha256"].lower()
+	raise RuntimeError("No installer of %s for 64-bit Windows was found in the package list." % TOOLS[key]["name"])
+
+
+def download_file(url, dest, job=None, progress=None, timeout=60):
+	"""Download ``url`` to ``dest``. ``progress(done, total)`` is called now and then. Returns the SHA-256 (lower case)."""
+	import hashlib
+	import urllib.request
+	req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+	h = hashlib.sha256()
+	part = dest + ".part"
+	with urllib.request.urlopen(req, timeout=timeout) as r, open(part, "wb") as out:
+		total = int(r.headers.get("Content-Length") or 0)
+		done, last = 0, 0
+		while True:
+			if job is not None and job.cancelled:
+				raise RuntimeError("The download was stopped.")
+			chunk = r.read(256 * 1024)
+			if not chunk:
+				break
+			out.write(chunk)
+			h.update(chunk)
+			done += len(chunk)
+			if progress and done - last >= 4 * 1024 * 1024:
+				last = done
+				progress(done, total)
+	if total and done != total:
+		os.remove(part)
+		raise RuntimeError("The download stopped before the end (%d of %d bytes)." % (done, total))
+	if os.path.exists(dest):
+		os.remove(dest)
+	os.replace(part, dest)
+	return h.hexdigest()
+
+
+def download_folder():
+	d = os.path.join(os.path.expanduser("~"), "Downloads")
+	return d if os.path.isdir(d) else tempfile.gettempdir()
+
+
+def install_args(key, path):
+	"""The command that installs the downloaded file for this user only, showing only its progress."""
+	if key == "latex":
+		return [path, "--unattended", "--private"]
+	return ["msiexec", "/i", path, "/passive", "/norestart", "ALLUSERS=2", "MSIINSTALLPERUSER=1"]
+
+
+def direct_install(key, job=None, progress=None, timeout=1800):
+	"""Download the official installer of MiKTeX or Pandoc, check its SHA-256 and run it. Returns (ok, log)."""
+	name = TOOLS[key]["name"]
+	log = []
+	try:
+		ver, url, sha = latest_installer(key)
+		log.append("%s %s: %s" % (name, ver, url))
+		dest = os.path.join(download_folder(), url.rsplit("/", 1)[-1])
+		got = download_file(url, dest, job, progress)
+		if got != sha:
+			try:
+				os.remove(dest)
+			except OSError:
+				pass
+			return False, "\n".join(log + ["The downloaded file is not the one in the package list (SHA-256 differs), so it was deleted and not run."])
+		log.append("Downloaded to %s; SHA-256 checked." % dest)
+		if job is not None and job.cancelled:
+			return False, "\n".join(log + ["Stopped."])
+		if progress:
+			progress(-1, 0)  # the download is done; installing now
+		p = subprocess.Popen(install_args(key, dest), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+		if job is not None:
+			job.proc = p
+		out, _err = p.communicate(timeout=timeout)
+		text = out.decode("utf-8", "replace").strip()
+		if text:
+			log.append(text[-3000:])
+		log.append("The installer ended with code %s." % p.returncode)
+		return p.returncode in (0, 3010), "\n".join(log)
+	except subprocess.TimeoutExpired:
+		p.kill()
+		return False, "\n".join(log + ["The installation took longer than %d minutes and was stopped." % (timeout // 60)])
+	except Exception as exc:
+		return False, "\n".join(log + [str(exc)])
+
+
 _miktex_cache = {}
 _help_cache = {}
 

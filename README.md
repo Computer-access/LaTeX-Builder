@@ -3,7 +3,15 @@
 An accessible editor, checker and builder for LaTeX documents, as an ordinary Windows program, for blind and sighted users.
 It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
 
-## What is new in 2.7.0
+## What is new in 2.8.0
+- Whole letters in Indian scripts (as in AccessWord): Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole, where the screen reader alone said only its first part. Backspace inside such a letter removes only its last part and says what was removed and what is left ("ಆ removed, ಕ"). Tools, Preferences, Speech and Sounds can turn it off.
+- Spoken messages go to the screen reader from a thread of their own, so a key never waits for the screen reader.
+- Navigation as in AccessWord: Alt+Down and Alt+Up repeat the last kind of jump (headings until you jump to a note, table, figure, verse, environment, math or comment); new Next and Previous Table, Figure, and Verse or Quotation; Elements List (Alt+F7) lists all headings, notes, tables, figures, verses and math in line order. Next Heading is still in the Navigate menu, and Current Position and the lists now come first in it.
+- MiKTeX or Pandoc missing: Install now also works without the Windows Package Manager, and when winget fails. LaTeX Builder then downloads the official installer (miktex.org, github.com/jgm/pandoc) into the Downloads folder, checks its SHA-256 against the Windows package list, and installs it for the current user only; a file that does not match is deleted, not run.
+- Document Settings in the order of setting up a book: Language, Fonts, Page (now also the kind of document, two-sided printing and columns), Page Numbers, Margins, Text Layout, Title Page, Contents, Chapters, Footnotes, Endnotes, Verses and Quotations, Tables, Packages. Ready-made page setups are last on the Page tab, and the title page design last on the Title Page tab.
+- test.cmd runs the quick tests and writes everything to test_output.txt.
+
+## What was new in 2.7.0
 - The version number is now in one file, latexBuilder\version.txt, which the program, the build files, both installers and the GitHub build read (see "The version number" below).
 - MiKTeX or Pandoc not installed: at start, and when a build needs it, LaTeX Builder says which program is missing and offers to install it with the Windows Package Manager (winget), to open its download page, or to choose where it is installed. Tools, Get MiKTeX or Pandoc offers the same at any time; the question at start can be turned off.
 - Page setup that can be understood without seeing the page: Document Settings have ready-made page setups (thesis, report, compact, three book sizes, US Letter, large print, landscape) and Describe this page, which says the paper in cm and inches, the margins, the text area, about how many lines and letters fit, and warns about margins that printers cut, lines that are too long or short, and margins wider than the paper. Paper sizes say their size and use; margin boxes say what is usual; OK refuses lengths such as 2,5cm.
@@ -103,7 +111,7 @@ Silent install: `LaTeXBuilder-Setup-2.6.0.exe /S` (for all users: `/S /AllUsers`
 ### Installer with Inno Setup (alternative)
 For an installer, install Inno Setup 6 (https://jrsoftware.org/isdl.php) and run `build_installer.bat`. It uses `installer.iss` and creates `installer_output\LaTeXBuilder-Setup-<version>.exe`.
 The installer works for the current user without administrator rights (or for all users if you choose), adds a Start menu shortcut, an optional desktop shortcut, an Open with entry for .tex, an uninstaller, and says at the end if MiKTeX or Pandoc is missing.
-Silent install: `LaTeXBuilder-Setup-2.6.0.exe /VERYSILENT /SUPPRESSMSGS`.
+Silent install: `LaTeXBuilder-Setup-2.8.0.exe /VERYSILENT /SUPPRESSMSGS`.
 No Windows PC with Python? Upload this folder to a GitHub repository, open Actions, run "Build Windows program and installer", and download the result.
 
 ## Speech

@@ -22,6 +22,7 @@ from . import dialogs
 from . import envdef
 from . import importer
 from . import indic
+from . import letters
 from . import lint
 from . import notes as notesmod
 from . import logger
@@ -268,7 +269,54 @@ class EditorFrame(wx.Frame):
 		if sys.platform == "win32":
 			tc.SetMaxLength(0)  # no 64 KB limit in the rich edit control
 		tc.Bind(wx.EVT_TEXT, self._on_text)
+		tc.Bind(wx.EVT_KEY_DOWN, self._on_editor_key)
 		return tc
+
+	# ------------------------------------------------------------------ whole letters (as in AccessWord)
+	def _line_around(self):
+		"""(text of the caret's line near the caret, caret offset in it, position of its first character) or None."""
+		a, b = self.tc.GetSelection()
+		if a != b:
+			return None
+		p = self.tc.GetInsertionPoint()
+		last = self.tc.GetLastPosition()
+		lo, hi = max(0, p - 40), min(last, p + 40)
+		s = self.tc.GetRange(lo, hi)
+		k = len(self.tc.GetRange(lo, p))
+		i0 = s.rfind("\n", 0, k) + 1
+		i1 = s.find("\n", k)
+		if i1 < 0:
+			i1 = len(s)
+		return s[i0:i1], k - i0, p - (k - i0)
+
+	def _on_editor_key(self, evt):
+		code = evt.GetKeyCode()
+		plain = not (evt.ControlDown() or evt.AltDown() or evt.ShiftDown() or evt.MetaDown())
+		try:
+			if plain and code in (wx.WXK_LEFT, wx.WXK_RIGHT) and self.plugin.cfg.get("whole_letters", True):
+				got = self._line_around()
+				r = letters.arrow(got[0], got[1], code == wx.WXK_RIGHT) if got else None
+				if r is not None:
+					nc, say = r
+					self.tc.SetInsertionPoint(got[2] + nc)
+					if say:
+						ui.message(say)
+					return
+			if code == wx.WXK_BACK and not (evt.ControlDown() or evt.AltDown()) and self.plugin.cfg.get("whole_letters", True):
+				got = self._line_around()
+				say = letters.backspace(got[0], got[1]) if got else None
+				if say:
+					wx.CallAfter(self._said_after_backspace, self.tc.GetInsertionPoint(), say)
+		except Exception:
+			logger.exc("whole letters")
+		evt.Skip()
+
+	def _said_after_backspace(self, p, say):
+		try:
+			if self.tc.GetInsertionPoint() == p - 1:
+				ui.message(say)
+		except Exception:
+			pass
 
 	def on_toggle_wrap(self, evt):
 		self.set_wrap(not self.plugin.cfg.get("word_wrap", True))
@@ -646,24 +694,41 @@ class EditorFrame(wx.Frame):
 
 		# ---- Navigate
 		m = wx.Menu(); t = "&Navigate"
+		# where am I and the lists first, then the jumps; Alt+Down/Up repeat the last kind of jump (as in AccessWord)
 		nav = [
-			("&Next Heading", lambda e: self.nav_heading(False), "Alt+Down"),
-			("&Previous Heading", lambda e: self.nav_heading(True), "Alt+Up"),
-			("Next Heading at Same &Level", lambda e: self.nav_heading(False, True), "Alt+Shift+Down", "navigate:next heading, same or higher level"),
-			("Previous Heading at Same L&evel", lambda e: self.nav_heading(True, True), "Alt+Shift+Up", "navigate:previous heading, same or higher level"),
+			("&Current Position", self.on_announce, "F2", "navigate:announce where i am"),
+			("&Elements List...", self.on_elements, "Alt+F7", "navigate:elements list..."),
 			("Document &Structure...", self.on_structure, None, "navigate:document structure list..."),
 			("Labels...", self.on_labels, None, "navigate:labels list..."),
-			("&Current Position", self.on_announce, "F2", "navigate:announce where i am"),
-			("Next &Note", lambda e: self.nav_kind("footnote", False), "F8", "navigate:next footnote or endnote"),
+			None,
+			("Next of the Same &Kind", lambda e: self.nav_same_kind(False), "Alt+Down", "navigate:next heading"),
+			("Previous of the Same Kind", lambda e: self.nav_same_kind(True), "Alt+Up", "navigate:previous heading"),
+			None,
+			("&Next Heading", lambda e: self.nav_heading(False), None, "navigate:next heading only"),
+			("&Previous Heading", lambda e: self.nav_heading(True), None, "navigate:previous heading only"),
+			("Next Heading at Same &Level", lambda e: self.nav_heading(False, True), "Alt+Shift+Down", "navigate:next heading, same or higher level"),
+			("Previous Heading at Same Level", lambda e: self.nav_heading(True, True), "Alt+Shift+Up", "navigate:previous heading, same or higher level"),
+			("Next N&ote", lambda e: self.nav_kind("footnote", False), "F8", "navigate:next footnote or endnote"),
 			("Previous Note", lambda e: self.nav_kind("footnote", True), "Shift+F8", "navigate:previous footnote or endnote"),
-			("Next En&vironment", lambda e: self.nav_kind("environment", False), "F9"),
-			("Previous Environment", lambda e: self.nav_kind("environment", True), "Shift+F9"),
-			("Next &Math", lambda e: self.nav_kind("math", False), None),
-			("Previous Math", lambda e: self.nav_kind("math", True), None),
-			("Next C&omment", lambda e: self.nav_kind("comment", False), None),
-			("Previous Comment", lambda e: self.nav_kind("comment", True), None),
+			("Next &Table", lambda e: self.nav_kind("table", False), None),
+			("Previous Table", lambda e: self.nav_kind("table", True), None),
+			("Next &Figure", lambda e: self.nav_kind("figure", False), None),
+			("Previous Figure", lambda e: self.nav_kind("figure", True), None),
+			("Next &Verse or Quotation", lambda e: self.nav_kind("verse", False), None),
+			("Previous Verse or Quotation", lambda e: self.nav_kind("verse", True), None),
+			("Next Envi&ronment", lambda e: self.nav_kind("environment", False), "F9", "navigate:next environment"),
+			("Previous Environment", lambda e: self.nav_kind("environment", True), "Shift+F9", "navigate:previous environment"),
+			("Next &Math", lambda e: self.nav_kind("math", False), None, "navigate:next math"),
+			("Previous Math", lambda e: self.nav_kind("math", True), None, "navigate:previous math"),
+			("Next Comment", lambda e: self.nav_kind("comment", False), None, "navigate:next comment"),
+			("Previous Comment", lambda e: self.nav_kind("comment", True), None, "navigate:previous comment"),
 		]
-		for entry, lab in zip(nav, assign_mnemonics([x[0] for x in nav])):
+		labels = assign_mnemonics([x[0] for x in nav if x])
+		for entry in nav:
+			if entry is None:
+				m.AppendSeparator()
+				continue
+			lab = labels.pop(0)
 			self._item(m, t, lab, entry[1], entry[2], key=entry[3] if len(entry) > 3 else None, doc=True)
 		mb.Append(m, t)
 
@@ -1915,7 +1980,19 @@ class EditorFrame(wx.Frame):
 		num = (" " + h.number) if h.number else ""
 		return "%s%s, %s" % (name, num, h.title or "no title yet")
 
+	NAV_NAMES = {"footnote": "footnote or endnote", "environment": "environment", "math": "math", "comment": "comment",
+		"table": "table", "figure": "figure or picture", "verse": "verse or quotation"}
+
+	def nav_same_kind(self, backwards):
+		"""Alt+Down / Alt+Up: the next or previous one of the kind last jumped to (headings until another jump), as in AccessWord."""
+		kind = getattr(self, "nav_last", "heading")
+		if kind in ("heading", "heading_level"):
+			self.nav_heading(backwards, kind == "heading_level")
+		else:
+			self.nav_kind(kind, backwards)
+
 	def nav_heading(self, backwards, same_level=False):
+		self.nav_last = "heading_level" if same_level else "heading"
 		text = self._text()
 		lines = text.split("\n")
 		heads = texparse.find_headings(lines)
@@ -1936,15 +2013,41 @@ class EditorFrame(wx.Frame):
 		ui.message(self._describe_heading(tgt))
 
 	def nav_kind(self, kind, backwards):
+		self.nav_last = kind
 		lines = self._text().split("\n")
 		found = texparse.find_kind_lines(lines, kind)
-		names = {"footnote": "footnote or endnote", "environment": "environment", "math": "math", "comment": "comment"}
 		tgt = texparse.next_in(found, self._cur_line(), backwards)
 		if tgt is None:
-			ui.message("No %s %s" % ("previous" if backwards else "next", names[kind]))
+			ui.message("No %s %s" % ("previous" if backwards else "next", self.NAV_NAMES[kind]))
 			return
 		txt = self._goto_line(tgt)
 		ui.message("Line %d: %s" % (tgt + 1, txt.strip()))
+
+	def on_elements(self, evt):
+		"""All headings, notes, tables, figures, verses and math of the document in one list, as in AccessWord."""
+		text = self._text()
+		lines = text.split("\n")
+		line = self._cur_line(text)
+		found = [(h.line, "Heading", self._describe_heading(h)) for h in texparse.find_headings(lines)]
+		for kind, name in (("footnote", "Note"), ("table", "Table"), ("figure", "Figure"), ("verse", "Verse"), ("math", "Math")):
+			for n in texparse.find_kind_lines(lines, kind):
+				found.append((n, name, lines[n].strip()))
+		if not found:
+			ui.message("No headings, notes, tables, figures, verses or math in this document")
+			return
+		found.sort(key=lambda x: x[0])
+		items, initial = [], 0
+		for i, (n, name, what) in enumerate(found):
+			items.append(("%s: %s (line %d)" % (name, what[:120], n + 1), (n, name)))
+			if n <= line:
+				initial = i
+		r = dialogs.choose(self, "Elements", items, initial=initial, prompt="&Filter (for example Table or Note):", ok_label="&Go to")
+		if r is None:
+			return
+		n, name = r
+		self.nav_last = {"Heading": "heading", "Note": "footnote", "Table": "table", "Figure": "figure", "Verse": "verse", "Math": "math"}[name]
+		txt = self._goto_line(n)
+		ui.message("Line %d: %s" % (n + 1, txt.strip()))
 
 	def on_structure(self, evt):
 		text = self._text()
@@ -2935,26 +3038,50 @@ class EditorFrame(wx.Frame):
 				"for Pandoc choose pandoc.exe." % t["name"], "Not found", wx.OK | wx.ICON_WARNING, self)
 
 	def install_tool(self, key):
-		"""Install MiKTeX or Pandoc with winget in the background and say when it is done."""
+		"""Install MiKTeX or Pandoc in the background and say when it is done: with winget when Windows has it,
+		otherwise (or when winget fails) LaTeX Builder downloads the official installer itself, checks it and runs it."""
 		t = builder.TOOLS[key]
 		self.installing = key
 		self.install_job = builder.BuildJob()
+		use_winget = bool(builder.winget_exe())
 		ui.message("Installing %s. This can take several minutes; you can keep working. Windows may ask for permission." % t["name"])
-		logger.log("installing %s with winget" % key)
+		logger.log("installing %s (%s)" % (key, "winget" if use_winget else "download"))
+
+		def progress(done, total):
+			if done < 0:
+				wx.CallAfter(ui.message, "%s is downloaded and checked. Installing it now." % t["name"], interrupt=False)
+			else:
+				mb = "%d of %d MB" % (done // 1048576, total // 1048576) if total else "%d MB" % (done // 1048576)
+				wx.CallAfter(self._status, "Downloading %s: %s" % (t["name"], mb))
 
 		def work():
+			log = ""
+			ok = False
 			try:
-				ok, log = builder.winget_install(key, self.install_job)
+				if use_winget:
+					ok, log = builder.winget_install(key, self.install_job)
+				if not ok and not self.install_job.cancelled:
+					if use_winget:
+						log += "\n\nThe Windows Package Manager did not install it, so LaTeX Builder downloads the installer itself.\n"
+						wx.CallAfter(ui.message, "Downloading the %s installer." % t["name"], interrupt=False)
+					ok2, log2 = builder.direct_install(key, self.install_job, progress)
+					ok, log = ok2, (log + "\n" + log2).strip()
 			except Exception as exc:
-				ok, log = False, "The installation failed: %s" % exc
+				ok, log = False, "%s\nThe installation failed: %s" % (log, exc)
 			wx.CallAfter(self._install_done, key, ok, log)
 
 		threading.Thread(target=work, daemon=True).start()
 
+	def _status(self, text):
+		try:
+			self.SetStatusText(text[:200])
+		except Exception:
+			pass
+
 	def _install_done(self, key, ok, log):
 		self.installing = ""
 		t = builder.TOOLS[key]
-		logger.log("winget install %s: ok=%s\n%s" % (key, ok, log[-2000:]))
+		logger.log("install %s: ok=%s\n%s" % (key, ok, log[-2000:]))
 		if builder.tool_found(key, self.plugin.cfg):
 			self._beep(880, 120)
 			msg = "%s is installed. You can build now." % t["name"]
@@ -2968,7 +3095,7 @@ class EditorFrame(wx.Frame):
 				"if it is still not found, set its place in Tools, Preferences.\n\n%s" % (t["name"], log))
 		else:
 			text = ("%s could not be installed. You can open the download page and install it yourself: %s\n\n"
-				"What the Windows Package Manager said:\n%s" % (t["name"], t["url"], log))
+				"What happened:\n%s" % (t["name"], t["url"], log))
 		ui.message(text.split("\n")[0])
 		if self.IsActive() and self.IsEnabled():
 			dialogs.show_text(self, "Installing %s" % t["name"], text)

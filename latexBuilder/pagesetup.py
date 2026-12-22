@@ -212,7 +212,7 @@ def page_summary(o):
 	elif letters < 35 and cols == 1:
 		problems.append("The lines are short (under about 35 letters), so many words will be broken with hyphens. Smaller margins or a smaller text size give longer lines.")
 	if o.get("documentclass") == "book" and not two:
-		lines.append("This book is printed on one side (two-sided printing is off on the Document tab).")
+		lines.append("This book is printed on one side (two-sided printing is off on the Page tab).")
 	return lines, problems
 
 

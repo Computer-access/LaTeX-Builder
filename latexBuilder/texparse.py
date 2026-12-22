@@ -24,6 +24,9 @@ NAV_KINDS = {
 	"environment": re.compile(r"\\begin\{(?!document\b)[A-Za-z*]+\}"),
 	"math": re.compile(r"(?:\\begin\{(?:equation|align|gather|multline|eqnarray)\*?\})|(?:^\s*\\\[)|(?:^\s*\$\$)"),
 	"comment": re.compile(r"^\s*%"),
+	"table": re.compile(r"\\begin\{(?:table|tabular|tabularx|tabulary|longtable|tabu|xltabular)\*?\}"),
+	"figure": re.compile(r"(?:\\begin\{(?:figure|wrapfigure)\*?\})|(?:\\includegraphics\b)"),
+	"verse": re.compile(r"\\begin\{(?:verse|poem|shloka|quote|quotation)\*?\}"),
 }
 
 

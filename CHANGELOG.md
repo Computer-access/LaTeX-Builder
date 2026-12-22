@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased (on GitHub, 2026-12-13)
+## 2.8.0 - 2026-12-23
+* Whole letters in Indian scripts on Left, Right and Backspace, spoken whole (as in AccessWord); can be turned off.
+* Speech goes to the screen reader from its own thread.
+* Alt+Down / Alt+Up repeat the last kind of jump; Next Table, Figure, Verse or Quotation; Elements List (Alt+F7).
+* Install now works without winget or when winget fails: the official installer is downloaded, its SHA-256 checked, and
+  installed for the current user.
+* Document Settings tabs in the order of the instruction of 28/11: Language, Fonts, Page (with the kind of document),
+  Page Numbers, Margins, Text Layout, Title Page, Contents, Chapters, Footnotes, Endnotes, Verses and Quotations,
+  Tables, Packages; ready-made setups and the title page design last on their tabs.
+* The missing-tools test no longer runs the real winget; test.cmd for the quick tests.
+
+## 2.7.1 - 2026-12-18
+* Version number raised.
+
+## 2.7.0 - 2026-12-18
+* The version number is kept in latexBuilder/version.txt only.
 * Page setup, fonts and footnotes made easier for blind users; settings in a clear order.
 * Offers to install MiKTeX or Pandoc when they are missing (winget, download page, or choose where
   it is); also Tools, Get MiKTeX or Pandoc. The question at start can be turned off.

@@ -45,8 +45,11 @@ frame = editor.EditorFrame(host)
 w = P.normalize_options({"documentclass": "report", "fontsize": "12"})
 pages = [mk(w) for mk, _ap in dialogs.DOC_PAGES]
 titles = [t for t, _f in pages]
-check(titles == ["Document", "Title Page", "Language", "Fonts", "Page", "Margins", "Text Layout", "Page Numbers", "Contents",
+check(titles == ["Language", "Fonts", "Page", "Page Numbers", "Margins", "Text Layout", "Title Page", "Contents",
 	"Chapters", "Footnotes", "Endnotes", "Verses and Quotations", "Tables", "Packages"], "tab order: " + ", ".join(titles))
+page_keys = [f.get("key") for f in dict(pages)["Page"]]
+check(page_keys[0] == "documentclass" and page_keys[-1] == "_preset", "Page tab: kind of document first, ready-made setups last: %s" % page_keys)
+check([f.get("key") for f in dict(pages)["Title Page"]][-1] == "titlepage_template", "Title Page tab: the design last")
 dlg = dialogs.TabbedFormDialog(frame, "Document Settings", pages, ok_label="OK")
 for i in range(dlg.book.GetPageCount()):
 	page = dlg.book.GetPage(i)

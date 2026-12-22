@@ -30,7 +30,7 @@ Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe.
 
 When LaTeX Builder starts and cannot find MiKTeX or Pandoc, it says which one is missing and what it is needed for, and offers:
 
-- **Install now:** downloads and installs it with the Windows Package Manager (winget), which comes with Windows 10 and 11. MiKTeX and Pandoc are free; installing accepts their licence. Windows may ask for permission. You can keep working; LaTeX Builder says when the installation is finished, or shows what went wrong. This button is missing when winget is not on the computer.
+- **Install now:** installs it for you only (no administrator needed). LaTeX Builder uses the Windows Package Manager (winget), which comes with Windows 10 and 11. When winget is not there, or it fails, LaTeX Builder downloads the official installer itself (MiKTeX from miktex.org, about 150 MB; Pandoc from github.com, about 40 MB) into your Downloads folder, checks it against the SHA-256 published in the Windows package list, and runs it; a file that does not match is deleted, not run. The status bar shows how much is downloaded. MiKTeX and Pandoc are free; installing accepts their licence. Windows may ask for permission. You can keep working; LaTeX Builder says when the installation is finished, or shows what went wrong.
 - **Open the download page:** opens miktex.org or pandoc.org in your web browser, to install it yourself.
 - **Choose the folder** (MiKTeX, the folder with pdflatex.exe) or **Choose the program** (pandoc.exe): when it is installed somewhere LaTeX Builder does not look. This is saved in Tools, Preferences.
 - **Not now.**
@@ -71,6 +71,7 @@ When no document is open, the window shows the workspace instead of an empty edi
 
 ### 4.4 Editing tools
 
+- **Whole letters in Indian scripts:** Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole; the screen reader alone would say only its first part (ಕ for ಕಾ). Backspace inside such a letter removes only its last part, as in Word, and says what was removed and what is left: in ಕಾ, "ಆ removed, ಕ"; in ರ್ಯ, "ಯ removed, ರ್". This can be turned off in Tools, Preferences, Speech and Sounds.
 - **Control+5** comments or uncomments the selected lines (or the current line) with %.
 - **Alt+Shift+Right** and **Alt+Shift+Left** indent and unindent lines.
 - **Control+]** goes from a \begin to its \end and back. **Control+Shift+]** selects the environment around the cursor.
@@ -132,10 +133,11 @@ Insert, New Environment (**Alt+Shift+V**) makes an environment for text that nee
 The definition goes into the preamble of the main file, before hyperref, and stays there when Document Settings change the preamble. A name that LaTeX already uses (such as rule or quote) is refused. Choosing a name that you defined before replaces the old definition. Your environments appear first in Insert, Environment.
 ## 6. Reading and navigating
 
-- **Alt+Down** and **Alt+Up**: next and previous heading; with Shift, the next heading of this level (or higher).
-- Navigate, Document Structure; Navigate, Labels.
 - **F2** (Current Position): line, column, heading path and the environments around the cursor.
-- **F8**, **Shift+F8**: footnotes and endnotes. **F9**, **Shift+F9**: environments. Math and comments are in the Navigate menu.
+- **Alt+F7** (Elements List): all headings, notes, tables, figures, verses and math of the document in line order. Type to filter (for example Table), Enter goes there.
+- Navigate, Document Structure (headings only); Navigate, Labels.
+- **Alt+Down** and **Alt+Up**: the next and previous one of the same kind as the last jump. Until you jump to something else they go to headings; after F8 they go to notes, after Next Table to tables, and so on. With Shift: the next heading of this level (or higher).
+- **F8**, **Shift+F8**: footnotes and endnotes. **F9**, **Shift+F9**: environments. Next Heading, tables, figures, verses and quotations, math and comments are in the Navigate menu; give them keys in the Command List if you use them often.
 - View, Read section (**Control+F8**, or the selection), Read paragraph (**Control+F9**), Read line (**Control+F7**): the text without LaTeX commands. Document statistics: **Control+F3**.
 
 ## 7. Projects
@@ -158,19 +160,18 @@ A project is its main .tex file, the one with \documentclass and \begin{document
 
 ### 7.4 Document Settings
 
-**Project, Document Settings** (**Alt+Shift+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a document is set up: what it is, its title and language, how the letters look, how the page looks, then the parts of the text:
+**Project, Document Settings** (**Alt+Shift+P**, also a button in the workspace) reads the preamble of the main file (or of the current document if it has \documentclass) and shows it as settings. All settings of a document are here, and nowhere else. Control+Tab moves between the tabs, which follow the order in which a book is set up: the language and its fonts, the page, its numbers and margins, the title page, the contents and chapters, the notes, verses and quotations, and tables:
 
-1. **Document:** the kind of document, each with what it is for (Article: a paper or short report without chapters; Report: a thesis or long report with chapters, one-sided; Book: chapters starting on a right-hand page, two-sided), two-sided printing, one or two columns, the space and a line between the columns. Choosing Book ticks two-sided printing and choosing Article or Report unticks it; you can change it afterwards. A book that is not two-sided gets the class option oneside, because the book class prints on both sides by itself.
-2. **Title Page:** title, subtitle, author, institution or publisher, department or series, date, whether the title is printed, then the design of the title page, extra lines and logo.
-3. **Language:** the main language, the other languages of the text, hyphenation, Western or native digits and where, the language of the PDF (section 9.1).
-4. **Fonts:** first the text size, each size with what it is used for (12 points: theses, reports and most documents; 11: books; 10: journals; 14 to 20: large print). **Font and size advice** explains the sizes, why Indian scripts look smaller at the same size, which fonts on this computer suit the main language (with a word on each: comes with Windows or free, book style or plain letters, bold and italic), and whether the chosen font is installed. Then the main font (Choose main font marks the suggested fonts and says what each is), font scale, fonts for the other scripts, sans-serif and monospace fonts; then fine tuning: fake italic and bold, letter spacing, bold and italic font files, and the standard font packages for pdfLaTeX.
-5. **Page:** **Ready-made page setup** with **Fill in this page setup**: thesis (A4, 2.5cm, 3.5cm on the left for binding), report or article (A4, 2.5cm), compact (A4, 2cm), three book sizes (demy octavo 14 by 21.6cm, royal octavo 15.6 by 23.4cm, A5), US Letter with 1 inch margins, large print (17 points, line spacing 1.25) and landscape A4. Fill in sets the paper, the margins and, where the setup says so, two-sided printing, the text size and the line spacing on their tabs; nothing is kept before OK. Then the paper size with its size in cm and inches and what it is used for, custom width and height, orientation, **Describe this page**, and the box that keeps the paper size and margins (untick it only for LaTeX's own wide margins).
-6. **Margins:** a line on usual margins, all sides, top, bottom, left (inner when two-sided), right (outer when two-sided), extra space for the binding, the space to the header and to the footer, and Describe this page. A length is typed with its unit (2.5cm, 25mm, 1in); a number alone counts as cm. OK refuses a value that is not a length, such as 2,5cm, and margins wider than the paper.
-7. **Text Layout:** line spacing (1.5 is usual for a thesis), first-line indent, space between paragraphs.
-8. **Page Numbers:** numbering of the front matter and the main matter, the first page number, and Header and footer (it adds the lines to Extra preamble lines on the Packages tab).
-9. **Contents** and 10. **Chapters:** the table of contents and lists, the chapter and section words and headings.
-11. **Footnotes:** the keys for writing and listing notes, numbering, number style, size (each size with its points for the chosen text size: with 12-point text the usual footnote is 10 points), font, layout, space, rule, bottom of the page. 12. **Endnotes:** the same for endnotes.
-13. **Verses and Quotations**, 14. **Tables**, and 15. **Packages:** mathematics, pictures, links, and last the extra preamble lines, where packages and commands written by hand are kept.
+1. **Language:** the main language, the other languages of the text, hyphenation, Western or native digits and where, the language of the PDF (section 9.1). The packages a language needs are added by themselves.
+2. **Fonts:** first the text size, each size with what it is used for (12 points: theses, reports and most documents; 11: books; 10: journals; 14 to 20: large print). **Font and size advice** explains the sizes, why Indian scripts look smaller at the same size, which fonts on this computer suit the main language (with a word on each: comes with Windows or free, book style or plain letters, bold and italic), and whether the chosen font is installed. Then the main font (Choose main font marks the suggested fonts and says what each is), font scale, fonts for the other scripts, sans-serif and monospace fonts; then fine tuning: fake italic and bold, letter spacing, bold and italic font files, and the standard font packages for pdfLaTeX.
+3. **Page:** the kind of document, each with what it is for (Article: a paper or short report without chapters; Report: a thesis or long report with chapters, one-sided; Book: chapters starting on a right-hand page, two-sided), two-sided printing, the paper size with its size in cm and inches and what it is used for, custom width and height, orientation, one or two columns, the space and a line between the columns, the box that keeps the paper size and margins (untick it only for LaTeX's own wide margins), and **Describe this page**. Choosing Book ticks two-sided printing and choosing Article or Report unticks it; you can change it afterwards. A book that is not two-sided gets the class option oneside. Last comes **Ready-made page setup** with **Fill in this page setup**: thesis (A4, 2.5cm, 3.5cm on the left for binding), report or article (A4, 2.5cm), compact (A4, 2cm), three book sizes (demy octavo 14 by 21.6cm, royal octavo 15.6 by 23.4cm, A5), US Letter with 1 inch margins, large print (17 points, line spacing 1.25) and landscape A4. Fill in sets the paper, the margins and, where the setup says so, two-sided printing, the text size and the line spacing on their tabs; nothing is kept before OK.
+4. **Page Numbers:** numbering of the front matter (for example i, ii, iii) and of the main matter (1, 2, 3), the first page number of the main matter, and Header and footer (it adds the lines to Extra preamble lines on the Packages tab).
+5. **Margins:** a line on usual margins, all sides, top, bottom, left (inner when two-sided), right (outer when two-sided), extra space for the binding, the space to the header and to the footer, and Describe this page. A length is typed with its unit (2.5cm, 25mm, 1in); a number alone counts as cm. OK refuses a value that is not a length, such as 2,5cm, and margins wider than the paper.
+6. **Text Layout:** line spacing (1.5 is usual for a thesis), first-line indent, space between paragraphs.
+7. **Title Page:** title, subtitle, author, institution or publisher, department or series, date, whether the title is printed, extra lines, logo, and last the design of the title page.
+8. **Contents** and 9. **Chapters:** the table of contents, its name, its depth, the chapter word in it, the lists of figures and tables; the chapter and section words (such as ಅಧ್ಯಾಯ or प्रकरणम्), the chapter heading style and how deep headings are numbered.
+10. **Footnotes:** the keys for writing and listing notes, numbering, number style, size (each size with its points for the chosen text size: with 12-point text the usual footnote is 10 points), font, layout, space, rule, bottom of the page. 11. **Endnotes:** the same for endnotes.
+12. **Verses and Quotations**, 13. **Tables**, and 14. **Packages:** mathematics, pictures, links, and last the extra preamble lines, where packages and commands written by hand are kept.
 
 **Describe this page** (Page and Margins tabs) says in words what the settings give, before anything is built: the paper in cm and inches, one- or two-sided, the four margins (inner and outer when two-sided), the text area, about how many lines fit on a full page and how many letters on a line, and the footnote size. It warns about margins under 1cm (printers may cut the text), lines longer than about 90 letters (tiring to read) or shorter than about 35 (many broken words), and margins wider than the paper. The numbers are estimates for English text; Indian scripts fit fewer letters on a line.
 
@@ -292,7 +293,7 @@ The buttons:
 
 - **General:** what opening a project does, remembering the cursor, reopening the last session, the safety copy interval.
 - **Editor:** word wrap, font, size, colours.
-- **Speech and Sounds:** what is said after inserting, tones, the Still building reminder.
+- **Speech and Sounds:** what is said after inserting, tones, the Still building reminder, and moving by whole letters in Indian scripts (section 4.4).
 - **Keyboard:** the window for changing shortcuts.
 - **Build:** the LaTeX program folder, the folder for auxiliary files, the number of passes, the time limit; then automatic package installation, BibTeX or Biber, MakeIndex, automatic fonts for Indian text that has none, checking before each build, and line width warnings, and whether to offer to install MiKTeX or Pandoc when they are missing.
 - **Word and Pandoc:** the Pandoc program, a citation style, the references heading, a Word template, numbered headings, extra Pandoc options.
@@ -451,15 +452,17 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 
 ### Navigate
 
-- Next Heading: **Alt+Down**
-- Previous Heading: **Alt+Up**
+- Current Position: **F2**
+- Elements List...: **Alt+F7**
+- Next of the Same Kind: **Alt+Down**
+- Previous of the Same Kind: **Alt+Up**
 - Next Heading at Same Level: **Alt+Shift+Down**
 - Previous Heading at Same Level: **Alt+Shift+Up**
-- Current Position: **F2**
 - Next Note: **F8**
 - Previous Note: **Shift+F8**
 - Next Environment: **F9**
 - Previous Environment: **Shift+F9**
+- Next and Previous Heading, Table, Figure, Verse or Quotation, Math, Comment: no shortcut
 
 ### View
 

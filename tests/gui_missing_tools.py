@@ -52,20 +52,24 @@ with open(doc, "w") as f:
 r = builder.BuildResult() if hasattr(builder, "BuildResult") else None
 check(r is not None and r.missing == "", "BuildResult has 'missing'")
 check(builder.winget_exe() == "" or os.name == "nt", "no winget outside Windows")
+# never run the real winget here: it would uninstall and reinstall the Pandoc of this computer
+real_winget_exe = builder.winget_exe
+builder.winget_exe = lambda: ""
 ok, log = builder.winget_install("pandoc")
+builder.winget_exe = real_winget_exe
 check(not ok and "winget" in log, "install without winget says so: " + log)
 
 # ---- the dialog text and buttons
 t = dialogs.missing_tool_text("latex", True, at_start=True)
 check("MiKTeX was not found" in t and "licence" in t and "https://miktex.org/download" in t and "without it" in t, "MiKTeX text")
 t = dialogs.missing_tool_text("pandoc", False)
-check("cannot install it for you" in t and "pandoc.org" in t, "Pandoc text without winget")
+check("Downloads folder" in t and "pandoc.org" in t, "Pandoc text without winget")
 for key, can in (("latex", True), ("pandoc", False)):
 	d = dialogs.MissingToolDialog(frame, key, can, at_start=True)
 	labels = [c.GetLabel() for c in d.GetChildren() if isinstance(c, (wx.Button, wx.CheckBox))]
 	letters = [re.search(r"&(\w)", l).group(1).lower() for l in labels if "&" in l]
 	check(len(letters) == len(set(letters)), "%s dialog access keys differ: %s" % (key, labels))
-	check(("&Install now" in labels) == can, "%s dialog: Install now only with winget" % key)
+	check("&Install now" in labels, "%s dialog: Install now also without winget (LaTeX Builder downloads it)" % key)
 	check(d.ask_again.GetValue(), "%s dialog: ask at start ticked" % key)
 	d.Destroy()
 
