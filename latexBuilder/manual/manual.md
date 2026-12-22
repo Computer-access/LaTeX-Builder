@@ -24,7 +24,7 @@ LaTeX Builder is an accessible place to read, write, check and build LaTeX docum
 
 ### 2.2 Installing the program
 
-Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe. Settings, shortcuts, logs and recovery copies are kept in %APPDATA%\LaTeXBuilder. Tools, Check Installation lists the programs and fonts that were found.
+Run the installer, or copy the program folder anywhere and run LaTeXBuilder.exe. Settings, shortcuts, logs and recovery copies are kept in %APPDATA%\LaTeXBuilder. Tools, Check Installation lists the programs and fonts that were found; it takes a few seconds, during which you can keep working, and the list opens when it is ready.
 
 ### 2.3 When MiKTeX or Pandoc is not installed
 
@@ -201,6 +201,7 @@ The first chapter or section starts with a heading in the language, ready to be 
 - **F5** opens the build window: format, what to build (the project or this document), engine, and whether to open the result.
 - **Shift+F5** builds again, **Control+F5** builds the PDF now, **Alt+F5** builds the Word document now, **Control+Shift+F5** stops a build.
 - **F7** opens the result; Build also opens the folder of the result and cleans the auxiliary files.
+- **Shift+F7** opens the Page Preview (section 8.5).
 
 ### 8.2 What happens
 
@@ -221,6 +222,18 @@ Messages that LaTeX gives without a line, such as File ended while scanning use 
 ### 8.4 Checking without building
 
 **F4** checks the document and all its files without running LaTeX and fills the same list of errors and warnings: braces that are not closed or not opened, environments that are not closed or closed with the wrong name, $ and \[ that are not closed, _ ^ & # outside math or tables, \item outside a list, \usepackage after \begin{document}, missing \begin or \end{document}, missing files and pictures, missing labels and citation keys, labels used twice, missing .bib files, font problems with Indian scripts, and digit commands that would print 0@ instead of numbers. Tools, Preferences, Build can run the check before every build.
+
+### 8.5 Page Preview
+
+Build, Page Preview (**Shift+F7**) shows every page of the PDF at once, with the page setup beside it, so the pages can be seen and changed in one window. When there is no PDF yet it is built first; when the document was changed after the PDF was made, the preview says so.
+
+- **Pages**: the list of pages, each with its first words. Below it, **Text of this page** gives the text of the chosen page as the PDF has it, so the pages can be checked without seeing them. Text in Indian scripts may come out incomplete there; the PDF itself is not affected.
+- **Pages side by side**: 1, 2, 3, 4, 6 or 8 pictures in a row. A click on a picture chooses the page; a double click, or Enter in the list, shows that page large, and again the pages side by side.
+- **Page setup**: paper size (and a custom width and height), orientation, text size, one or two columns, the margins (all sides, or top, bottom, left or inner, right or outer), line spacing and two-sided printing. Describe this page says in words what the values give. A ready-made page setup, last as on every settings page, fills in the boxes.
+- **Update the pages** writes the page setup into the document (as Document Settings does), saves, builds the PDF again and shows the new pages; it says how many pages there are now. Ctrl+Z in the editor undoes the change of the preamble. Values that cannot work, such as margins larger than the paper, are refused first.
+- **All Document Settings** closes the preview and opens Document Settings on the Page tab; after Apply the PDF is built again and the preview opens with the new pages. **Open in PDF viewer** opens the PDF in your usual PDF program.
+
+The pictures are made with pdftoppm and the text with pdftotext, which come with MiKTeX; nothing else needs to be installed. They are kept in a temporary folder and deleted when the preview closes.
 
 ## 9. Indian languages
 
@@ -500,6 +513,7 @@ Commands without a shortcut are in the menus and in the command list (Control+Sh
 - Previous Error: **Alt+Shift+F6**
 - View Log: **Shift+F6**
 - Open Output: **F7**
+- Page Preview...: **Shift+F7**
 
 ### Tools
 

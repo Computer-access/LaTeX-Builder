@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.0 - 2026-12-23
+* Page Preview (Build, Shift+F7): all pages of the PDF as pictures side by side, the list of pages with their text,
+  and the page setup beside them; Update the pages writes it, builds again and shows the new pages. Uses pdftoppm and
+  pdftotext from MiKTeX.
+* Check Installation runs in the background, so the window no longer stops while the programs answer.
+* Document Settings is split into reading, the dialog and writing, so the preview can write the page setup the same way.
+
 ## 2.8.0 - 2026-12-23
 * Whole letters in Indian scripts on Left, Right and Backspace, spoken whole (as in AccessWord); can be turned off.
 * Speech goes to the screen reader from its own thread.

@@ -904,21 +904,30 @@ def clean(main_path, cfg):
 # ------------------------------------------------------------------ installation report
 
 def installation_report(cfg):
-	out = []
-	for name in ("pdflatex", "xelatex", "lualatex", "biber", "bibtex", "makeindex", "kpsewhich"):
-		p = tex_tool(name, cfg)
-		out.append("%s: %s" % (name, ("%s (%s)" % (p, version_of(p))) if p else "not found"))
-	p = find_tool("pandoc", cfg.get("pandoc_path", ""))
-	out.append("pandoc: %s" % (("%s (%s)" % (p, ".".join(str(x) for x in pandoc_version(p)))) if p else "not found"))
-	latex = tex_tool("pdflatex", cfg)
-	if latex:
-		out.append("TeX system: %s" % ("MiKTeX" if is_miktex(latex) else "TeX Live or another"))
-	out.append("")
-	out.append("Fonts for Indian scripts:")
-	for name in scripts.INDIC:
-		f = scripts.font_for(name, cfg)
-		st = scripts.font_installed(f)
-		out.append("  %s: %s (%s)" % (name, f, "installed" if st else ("not installed" if st is False else "cannot check")))
+	"""Where LaTeX, Pandoc and the fonts are. Asks the programs for their versions all at once (each answer can take
+	a second or more), so call it from a background thread."""
+	from concurrent.futures import ThreadPoolExecutor
+	names = ("pdflatex", "xelatex", "lualatex", "biber", "bibtex", "makeindex", "kpsewhich")
+	paths = [tex_tool(n, cfg) for n in names]
+	pandoc = find_tool("pandoc", cfg.get("pandoc_path", ""))
+	with ThreadPoolExecutor(max_workers=8) as pool:
+		# makeindex has no --version: finding it is enough
+		vers = [pool.submit(version_of, p) if p and n != "makeindex" else None for n, p in zip(names, paths)]
+		pv = pool.submit(pandoc_version, pandoc) if pandoc else None
+		mik = pool.submit(is_miktex, paths[0]) if paths[0] else None
+		fonts = pool.submit(lambda: [(name, scripts.font_for(name, cfg)) for name in scripts.INDIC])
+		out = []
+		for n, p, f in zip(names, paths, vers):
+			v = f.result() if f else ""
+			out.append("%s: %s" % (n, ("%s (%s)" % (p, v) if v else p) if p else "not found"))
+		out.append("pandoc: %s" % (("%s (%s)" % (pandoc, ".".join(str(x) for x in pv.result()))) if pandoc else "not found"))
+		if mik:
+			out.append("TeX system: %s" % ("MiKTeX" if mik.result() else "TeX Live or another"))
+		out.append("")
+		out.append("Fonts for Indian scripts:")
+		for name, f in fonts.result():
+			st = scripts.font_installed(f)
+			out.append("  %s: %s (%s)" % (name, f, "installed" if st else ("not installed" if st is False else "cannot check")))
 	return "\n".join(out)
 
 

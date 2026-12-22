@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import uuid
 
@@ -27,6 +28,7 @@ from . import lint
 from . import notes as notesmod
 from . import logger
 from . import pkgedit
+from . import preview
 from . import project as projmod
 from . import recovery
 from . import snippets
@@ -224,6 +226,7 @@ class EditorFrame(wx.Frame):
 		self.project = None
 		self.last_result = None
 		self.last_output = None
+		self.preview_dialog = None
 		self.problems = []
 		self.problems_title = ""
 		self.building = False
@@ -780,6 +783,7 @@ class EditorFrame(wx.Frame):
 		self._item(m, t, "View &Log", lambda e: self.cmd_log(), "Shift+F6", key="build:view full build log")
 		m.AppendSeparator()
 		self._item(m, t, "&Open Output", lambda e: self.open_output(), "F7", key="build:open the result")
+		self._item(m, t, "Page Pre&view...", lambda e: self.on_page_preview(), "Shift+F7", key="build:page preview (see the pages and change the page setup)...")
 		self._item(m, t, "Open Output &Folder", lambda e: self.open_output_folder(), key="build:open the folder of the result")
 		self._item(m, t, "Clean Au&xiliary Files...", lambda e: self.clean_aux())
 		mb.Append(m, t)
@@ -2479,25 +2483,40 @@ class EditorFrame(wx.Frame):
 			return self.project.path, self.read_text(self.project.path)
 		return None, None
 
-	def on_doc_settings(self, evt, page=None):
+	def _doc_settings_context(self):
+		"""The main file, its preamble and its settings file, read for Document Settings and the Page Preview.
+		None (after saying why) when there is no preamble to change."""
 		path, text = self._settings_target()
 		if text is None:
 			ui.message("Open a main .tex file or a project first. Document settings change the preamble of the main file.")
-			return
+			return None
 		pre, _body, _off = projmod.split_document(text)
 		if pre is None:
 			ui.message("This file has no \\begin{document}, so its preamble cannot be found")
-			return
+			return None
 		# a project made by LaTeX Builder keeps its settings in Macros/Macros.tex: read both files as one preamble
 		settings_path = projmod.settings_file(path, text, self.read_text) if path else None
 		settings_old = self.read_text(settings_path) if settings_path else ""
 		full = projmod.join_settings(path, text, settings_path, settings_old) if settings_path else text
 		full_pre = projmod.split_document(full)[0]
 		res = importer.options_from_text(full, path or "document.tex")
-		r = dialogs.document_settings(self, res.options, "Document Settings: %s" % (os.path.basename(path) if path else "Untitled"), page=page)
+		return {"path": path, "pre": pre, "settings_path": settings_path, "settings_old": settings_old, "full_pre": full_pre, "res": res}
+
+	def on_doc_settings(self, evt, page=None):
+		ctx = self._doc_settings_context()
+		if ctx is None:
+			return
+		path = ctx["path"]
+		r = dialogs.document_settings(self, ctx["res"].options, "Document Settings: %s" % (os.path.basename(path) if path else "Untitled"), page=page)
 		if r is None:
 			return
-		opts, _v = r
+		return self._apply_doc_settings(ctx, r[0])
+
+	def _apply_doc_settings(self, ctx, opts, confirm=True):
+		"""Write the settings ``opts`` into the preamble (and the settings file). With ``confirm`` the new preamble is
+		shown first. True when it was written."""
+		path, pre, settings_path, settings_old = ctx["path"], ctx["pre"], ctx["settings_path"], ctx["settings_old"]
+		full_pre, res = ctx["full_pre"], ctx["res"]
 		magic = [l for l in pre.split("\n") if re.match(r"^\s*%\s*!\s*TEX", l)]
 		if indic.uses_block(projmod.normalize_options(opts)):
 			if not magic:
@@ -2531,15 +2550,15 @@ class EditorFrame(wx.Frame):
 		intro = "The new preamble is below. Apply replaces the preamble of %s; Ctrl+Z undoes it.%s%s" % (
 			where, (" %d comment line(s) of the old preamble are not kept." % comments) if comments else "",
 			("\nAlso:" + changes) if changes else "")
-		if not dialogs.confirm_text(self, "New Preamble", intro, shown, ok_label="&Apply"):
-			return
+		if confirm and not dialogs.confirm_text(self, "New Preamble", intro, shown, ok_label="&Apply"):
+			return False
 		if created:
 			try:
 				os.makedirs(os.path.dirname(settings_path), exist_ok=True)
 				projmod.write_text_file(settings_path, settings_new)
 			except (IOError, OSError) as exc:
 				wx.MessageBox("Could not write %s\n%s" % (settings_path, exc), "Document Settings", wx.OK | wx.ICON_ERROR, self)
-				return
+				return False
 		elif settings_new is not None and settings_new != settings_old:
 			self._edit_text(settings_path, lambda t: settings_new)
 		if path:
@@ -2547,15 +2566,18 @@ class EditorFrame(wx.Frame):
 		cur_text = self._text()
 		pre2, _b, _o = projmod.split_document(cur_text)
 		if pre2 is None:
-			return
+			return False
 		self._replace_range(0, len(pre2), new_pre, select=False)
 		self.tc.MarkDirty()
 		self._set_sel_idx(0)
 		self._update_title()
+		if not confirm:
+			return True
 		if created:
 			ui.message("Settings saved in %s; the main file brings it in. Save the main file to keep it." % os.path.relpath(settings_path, os.path.dirname(path)))
 		else:
 			ui.message("Preamble replaced. Save to keep it; Ctrl+Z undoes it.")
+		return True
 
 	def _add_to_main_preamble(self, name, options=""):
 		def add(t):
@@ -2681,6 +2703,7 @@ class EditorFrame(wx.Frame):
 		ui.message("Building %s as %s. Please wait." % (os.path.basename(path), builder.FORMAT_BY_KEY[fmt_key][1].split(" (")[0]))
 		self._tick = wx.CallLater(15000, self._still_building)
 		threading.Thread(target=worker, daemon=True).start()
+		return True
 
 	def stop_build(self):
 		if not self.building or not self.job:
@@ -2714,6 +2737,13 @@ class EditorFrame(wx.Frame):
 		logger.log("build finished: ok=%s partial=%s %s | %s" % (res.ok, res.partial, res.message, "; ".join(i.describe() for i in res.errors()[:5])))
 		self.last_result = res
 		self._set_problems(res.issues, "Build of %s" % os.path.basename(res.main or ""))
+		after = v.get("_after")
+		if after:
+			if res.ok:
+				self.last_output = res.output
+			if after(res):
+				self._beep(880, 120) if res.ok else self._beep(220, 300)
+				return
 		if res.cancelled:
 			self._beep(300, 150)
 			ui.message("The build was stopped")
@@ -2761,6 +2791,98 @@ class EditorFrame(wx.Frame):
 			os.startfile(self.last_output)
 		except (OSError, AttributeError) as exc:
 			ui.message("Could not open the file: %s" % exc)
+
+	# ------------------------------------------------------------------ page preview
+	def _preview_pdf(self):
+		"""The PDF of the main file when it has been built, else None."""
+		targets = self._build_targets()
+		main = targets[0][1] if targets else None
+		if not main or main == "__current__":
+			return None  # an unsaved document has no PDF of its own yet
+		cands = []
+		if self.last_output and self.last_output.lower().endswith(".pdf"):
+			cands.append(self.last_output)
+		cands.append(os.path.splitext(main)[0] + ".pdf")
+		for c in cands:
+			if os.path.isfile(c) and os.path.splitext(os.path.basename(c))[0].lower() == os.path.splitext(os.path.basename(main))[0].lower():
+				return c
+		return None
+
+	def _preview_stale(self, pdf):
+		"""True when a file of the document was changed after the PDF was made."""
+		try:
+			made = os.path.getmtime(pdf)
+		except OSError:
+			return False
+		self._store()
+		for d in self.docs:
+			if d.modified:
+				return True
+			try:
+				if d.path and os.path.getmtime(d.path) > made + 1:
+					return True
+			except OSError:
+				pass
+		return False
+
+	def on_page_preview(self):
+		"""Every page of the PDF at a glance, with the page setup beside it (Build, Page Preview)."""
+		if self.building:
+			ui.message("A build is running. Page Preview opens when it is finished; press Shift+F7 again then.")
+			return
+		if not self._build_targets():
+			ui.message("There is nothing to preview. Open a document or a project first.")
+			return
+		pdf = self._preview_pdf()
+		if not pdf:
+			ui.message("There is no PDF yet, so it is built first.")
+			self._preview_build(None)
+			return
+		note = "These pages are older than your last changes: Update the pages builds them again." if self._preview_stale(pdf) else ""
+		self._open_preview(pdf, note)
+
+	def _open_preview(self, pdf, note=""):
+		ctx = self._doc_settings_context()
+		if ctx is None:
+			return
+		r = preview.show(self, self, pdf, ctx["res"].options, note)
+		self.plugin.save_cfg()
+		if r == preview.ID_SETTINGS:
+			if self.on_doc_settings(None, page="Page"):
+				ui.message("Building the PDF again to show the new pages.", interrupt=False)
+				self._preview_build(None)
+				return
+		self.focus_main()
+
+	def _preview_build(self, dialog):
+		"""Build the PDF of the main file; then show it in the open preview ``dialog``, or open the preview."""
+		targets = self._build_targets()
+		if not targets:
+			return False
+		v = dict(self.plugin.cfg.get("last_build", {}))
+		v["fmt"] = [f[0] for f in builder.FORMATS].index("pdf")
+		v["path"] = targets[0][1]
+		v["open_after"] = False
+
+		def after(res):
+			if dialog is not None:
+				if dialog:
+					dialog.built(res)
+				return bool(dialog)
+			if res.ok and res.output and os.path.isfile(res.output):
+				wx.CallAfter(self._open_preview, res.output)
+				return True
+			return False  # the usual message and list of errors
+
+		v["_after"] = after
+		return bool(self.run_build(v))
+
+	def preview_update(self, dialog, opts):
+		"""Update in the Page Preview: write the page setup ``opts``, save and build again. True when the build started."""
+		ctx = self._doc_settings_context()
+		if ctx is None or not self._apply_doc_settings(ctx, opts, confirm=False):
+			return False
+		return self._preview_build(dialog)
 
 	def open_output_folder(self):
 		target = self.last_output or (self.project.path if self.project else (self.docs[self.cur].path if self.cur >= 0 else None))
@@ -3229,8 +3351,43 @@ class EditorFrame(wx.Frame):
 		self.focus_main()
 
 	def on_installation(self, evt):
-		ui.message("Checking the installation")
-		dialogs.show_text(self, "Installation", builder.installation_report(self.plugin.cfg))
+		"""The programs are asked for their versions in the background (this takes a few seconds), so the window
+		never stops answering; the report opens when it is ready."""
+		if getattr(self, "_checking_install", False):
+			ui.message("Still checking the installation. Please wait.")
+			return
+		kept = getattr(self, "_install_report", None)
+		self._install_report = None
+		if kept and time.time() - kept[0] < 120:
+			dialogs.show_text(self, "Installation", kept[1])
+			self.focus_main()
+			return
+		self._checking_install = True
+		ui.message("Checking the installation. Please wait.")
+		self._status("Checking the installation...")
+		cfg = dict(self.plugin.cfg)
+
+		def work():
+			try:
+				text = builder.installation_report(cfg)
+			except Exception as exc:
+				logger.exc("installation report")
+				text = "The installation could not be checked: %s" % exc
+			wx.CallAfter(self._installation_ready, text)
+
+		threading.Thread(target=work, daemon=True).start()
+
+	def _installation_ready(self, text):
+		self._checking_install = False
+		if not self:
+			return
+		self._status("")
+		if not self.IsEnabled():
+			# another window of LaTeX Builder is open: keep the report instead of jumping over it
+			self._install_report = (time.time(), text)
+			ui.message("The installation check is finished. Tools, Check Installation shows it.", interrupt=False)
+			return
+		dialogs.show_text(self, "Installation", text)
 		self.focus_main()
 
 	def on_statistics(self, evt):

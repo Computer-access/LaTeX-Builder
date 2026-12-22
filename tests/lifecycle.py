@@ -57,7 +57,9 @@ host = app.Host()
 logger.init(host.dir)
 frame = editor.EditorFrame(host)
 frame.CreateStatusBar()
-SKIP = {"file:exit", "build:build pdf now", "build:build word document now", "build:build again"}
+# the Page Preview builds when there is no PDF yet: gui_preview.py tests it
+SKIP = {"file:exit", "build:build pdf now", "build:build word document now", "build:build again",
+	"build:page preview (see the pages and change the page setup)..."}
 
 
 def close_all():

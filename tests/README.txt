@@ -11,4 +11,5 @@ gui_page_notes.py Document Settings tab order and access keys, ready-made page s
 gui_missing_tools.py MiKTeX or Pandoc not installed: the dialog, its buttons and access keys, download page, choosing the folder, the question at start, the end of an install, a build that offers it (winget is not run)
 test_version.py   the version number comes from latexBuilder\version.txt, and the build files read it from there
 gui_editor_letters.py whole Indian letters on Left/Right/Backspace, Alt+Down repeating the last jump, the Elements list, installing without winget (nothing downloaded)
+gui_preview.py      Page Preview (builds a tiny PDF twice with pdflatex, draws its pages, Update writes the page setup) and Check Installation not stopping the window
 run_quick.py      runs the quick tests one after another; ..\test.cmd calls it and writes everything to test_output.txt

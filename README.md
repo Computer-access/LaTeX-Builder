@@ -3,7 +3,11 @@
 An accessible editor, checker and builder for LaTeX documents, as an ordinary Windows program, for blind and sighted users.
 It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other formats) installed on the computer.
 
-## What is new in 2.8.0
+## What is new in 2.9.0
+- Page Preview (Build menu, Shift+F7): every page of the PDF at once, as pictures side by side (1 to 8 in a row, a double click shows one page large), with the page setup beside them: paper, orientation, text size, columns, margins, line spacing, two-sided printing and the ready-made page setups. Update the pages writes the setup into the document, builds the PDF again and shows the new pages. For screen reader users the preview lists the pages with their first words and gives the text of each page. It uses pdftoppm and pdftotext from MiKTeX, so nothing more has to be installed.
+- Tools, Check Installation no longer stops the window: the programs are asked for their versions in the background, all at once (about 3 seconds instead of 6 to 12), and the list opens when it is ready. makeindex is no longer asked for a version it cannot give.
+
+## What was new in 2.8.0
 - Whole letters in Indian scripts (as in AccessWord): Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole, where the screen reader alone said only its first part. Backspace inside such a letter removes only its last part and says what was removed and what is left ("ಆ removed, ಕ"). Tools, Preferences, Speech and Sounds can turn it off.
 - Spoken messages go to the screen reader from a thread of their own, so a key never waits for the screen reader.
 - Navigation as in AccessWord: Alt+Down and Alt+Up repeat the last kind of jump (headings until you jump to a note, table, figure, verse, environment, math or comment); new Next and Previous Table, Figure, and Verse or Quotation; Elements List (Alt+F7) lists all headings, notes, tables, figures, verses and math in line order. Next Heading is still in the Navigate menu, and Current Position and the lists now come first in it.
@@ -111,7 +115,7 @@ Silent install: `LaTeXBuilder-Setup-2.6.0.exe /S` (for all users: `/S /AllUsers`
 ### Installer with Inno Setup (alternative)
 For an installer, install Inno Setup 6 (https://jrsoftware.org/isdl.php) and run `build_installer.bat`. It uses `installer.iss` and creates `installer_output\LaTeXBuilder-Setup-<version>.exe`.
 The installer works for the current user without administrator rights (or for all users if you choose), adds a Start menu shortcut, an optional desktop shortcut, an Open with entry for .tex, an uninstaller, and says at the end if MiKTeX or Pandoc is missing.
-Silent install: `LaTeXBuilder-Setup-2.8.0.exe /VERYSILENT /SUPPRESSMSGS`.
+Silent install: `LaTeXBuilder-Setup-2.9.0.exe /VERYSILENT /SUPPRESSMSGS`.
 No Windows PC with Python? Upload this folder to a GitHub repository, open Actions, run "Build Windows program and installer", and download the result.
 
 ## Speech
