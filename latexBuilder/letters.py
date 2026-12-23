@@ -100,8 +100,8 @@ def arrow(t, c, right):
 
 def backspace(t, c):
 	"""Backspace at the caret ``c`` inside a letter of several code points removes only the last code point,
-	as Word does, so a vowel sign can be corrected without typing the consonant again. Returns what to say
-	("ಆ removed, ಕ") or None when the letter has only one code point."""
+	as Word does, so a vowel sign can be corrected without typing the consonant again. Returns what to say:
+	only the removed sign ("ಆ"), or None when the letter has only one code point."""
 	if c < 2 or c > len(t):
 		return None
 	s = letter_start(t, c - 1)
@@ -109,4 +109,4 @@ def backspace(t, c):
 		return None
 	if any(ch in "\n\r" for ch in t[s:c]):
 		return None
-	return "%s removed, %s" % (sign_word(t[c - 1]), t[s:c - 1])
+	return sign_word(t[c - 1])

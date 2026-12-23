@@ -6,6 +6,7 @@ It needs MiKTeX or TeX Live (for PDF) and Pandoc (for Word, HTML and other forma
 ## What is new in 2.9.0
 - Page Preview (Build menu, Shift+F7): every page of the PDF at once, as pictures side by side (1 to 8 in a row, a double click shows one page large), with the page setup beside them: paper, orientation, text size, columns, margins, line spacing, two-sided printing and the ready-made page setups. Update the pages writes the setup into the document, builds the PDF again and shows the new pages. For screen reader users the preview lists the pages with their first words and gives the text of each page. It uses pdftoppm and pdftotext from MiKTeX, so nothing more has to be installed.
 - Tools, Check Installation no longer stops the window: the programs are asked for their versions in the background, all at once (about 3 seconds instead of 6 to 12), and the list opens when it is ready. makeindex is no longer asked for a version it cannot give.
+- Backspace inside an Indian letter now says only the part removed ("ಆ" in ಕಾ), no longer "ಆ removed, ಕ".
 
 ## What was new in 2.8.0
 - Whole letters in Indian scripts (as in AccessWord): Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole, where the screen reader alone said only its first part. Backspace inside such a letter removes only its last part and says what was removed and what is left ("ಆ removed, ಕ"). Tools, Preferences, Speech and Sounds can turn it off.

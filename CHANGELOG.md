@@ -4,6 +4,7 @@
 * Page Preview (Build, Shift+F7): all pages of the PDF as pictures side by side, the list of pages with their text,
   and the page setup beside them; Update the pages writes it, builds again and shows the new pages. Uses pdftoppm and
   pdftotext from MiKTeX.
+* Backspace inside an Indian letter says only the part removed ("ಆ"), no longer "ಆ removed, ಕ".
 * Check Installation runs in the background, so the window no longer stops while the programs answer.
 * Document Settings is split into reading, the dialog and writing, so the preview can write the page setup the same way.
 
