@@ -148,6 +148,33 @@ frame._on_editor_key(k)
 check(k.skipped, "turned off in Preferences: Left is left to the editor")
 frame.plugin.cfg["whole_letters"] = True
 
+# NVDA refused TOM (nvdatom): it says whole letters itself, the app only moves; Backspace waits for its caret timeout
+check(frame.tc._tom_guard is not None, "the editor has the TOM guard")
+frame.tc._tom_guard.hidden = True
+frame._goto_line(1)
+start = frame.tc.GetInsertionPoint()
+spoken[:] = []
+frame._on_editor_key(Key(wx.WXK_RIGHT))
+check(frame.tc.GetInsertionPoint() == start + 2 and not spoken, "NVDA reading letters: Right moves over ka and the app says nothing (%r)" % spoken)
+k = Key(wx.WXK_BACK)
+frame._on_editor_key(k)
+check(not k.skipped and frame.tc.GetRange(start, start + 2) == "\u0c95\u0cbe" and not spoken, "NVDA reading letters: Backspace waits")
+t0 = time.time()
+while getattr(frame, "_backspace_wait", None) and time.time() - t0 < 2:
+	wx.GetApp().Yield(True)
+	time.sleep(0.005)
+waited = (time.time() - t0) * 1000
+check(frame.tc.GetRange(start, start + 2) == "\u0c95\u0cb0" and spoken[-1:] == ["\u0c86"] and 100 <= waited < 600,
+	  "NVDA reading letters: the sign goes after %d ms and aa is said (%r %r)" % (waited, spoken, frame.tc.GetRange(start, start + 6)))
+frame.tc.Undo()
+frame.tc.SetInsertionPoint(start + 2)
+spoken[:] = []
+frame._on_editor_key(Key(wx.WXK_BACK))
+frame._on_editor_key(Key(wx.WXK_END))
+check(not frame._backspace_wait and frame.tc.GetRange(start, start + 2) == "\u0c95\u0cb0" and spoken[:1] == ["\u0c86"],
+	  "NVDA reading letters: the next key removes the waiting sign first (%r)" % spoken)
+frame.tc._tom_guard.hidden = False
+
 # Alt+Down repeats the last kind of jump
 frame._goto_line(0)
 spoken[:] = []

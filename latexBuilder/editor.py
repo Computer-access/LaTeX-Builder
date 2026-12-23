@@ -26,6 +26,7 @@ from . import indic
 from . import letters
 from . import lint
 from . import notes as notesmod
+from . import nvdatom
 from . import logger
 from . import pkgedit
 from . import preview
@@ -257,6 +258,7 @@ class EditorFrame(wx.Frame):
 		self.SetSizer(sizer)
 		self.tc.Hide()
 		self._build_menus()
+		self.Bind(wx.EVT_MENU, self._flush_backspace_evt)  # bound last, so it runs first: a menu key ends a waiting Backspace
 		self.Bind(wx.EVT_CLOSE, self._on_close)
 		self.Bind(wx.EVT_ACTIVATE, self._on_activate)
 		self._start_timer()
@@ -273,7 +275,15 @@ class EditorFrame(wx.Frame):
 			tc.SetMaxLength(0)  # no 64 KB limit in the rich edit control
 		tc.Bind(wx.EVT_TEXT, self._on_text)
 		tc.Bind(wx.EVT_KEY_DOWN, self._on_editor_key)
+		tc.Bind(wx.EVT_LEFT_DOWN, self._flush_backspace_evt)
+		tc.Bind(wx.EVT_KILL_FOCUS, self._flush_backspace_evt)
+		tc._tom_guard = nvdatom.TomGuard(tc.GetHandle()) if self.plugin.cfg.get("whole_letters", True) else None
 		return tc
+
+	def _nvda_reads_letters(self):
+		"""True when NVDA was refused TOM and so says whole letters itself (nvdatom)."""
+		g = getattr(self.tc, "_tom_guard", None)
+		return bool(g and g.hidden)
 
 	# ------------------------------------------------------------------ whole letters (as in AccessWord)
 	def _line_around(self):
@@ -295,6 +305,10 @@ class EditorFrame(wx.Frame):
 	def _on_editor_key(self, evt):
 		code = evt.GetKeyCode()
 		plain = not (evt.ControlDown() or evt.AltDown() or evt.ShiftDown() or evt.MetaDown())
+		if getattr(self, "_backspace_passing", False):
+			evt.Skip()  # the Backspace sent by _flush_backspace goes to the control itself
+			return
+		self._flush_backspace()
 		try:
 			if plain and code in (wx.WXK_LEFT, wx.WXK_RIGHT) and self.plugin.cfg.get("whole_letters", True):
 				got = self._line_around()
@@ -302,16 +316,50 @@ class EditorFrame(wx.Frame):
 				if r is not None:
 					nc, say = r
 					self.tc.SetInsertionPoint(got[2] + nc)
-					if say:
+					if say and not self._nvda_reads_letters():
 						ui.message(say)
 					return
 			if code == wx.WXK_BACK and not (evt.ControlDown() or evt.AltDown()) and self.plugin.cfg.get("whole_letters", True):
 				got = self._line_around()
 				say = letters.backspace(got[0], got[1]) if got else None
+				if say and self._nvda_reads_letters():
+					# NVDA would say the whole letter as removed; it says nothing when the caret has not
+					# moved before its caret timeout, so the sign is removed just after that.
+					p = self.tc.GetInsertionPoint()
+					timer = threading.Timer(nvdatom.caret_timeout_ms() / 1000.0, lambda: wx.CallAfter(self._flush_backspace))
+					timer.daemon = True
+					self._backspace_wait = (p, say, timer)
+					timer.start()
+					return
 				if say:
 					wx.CallAfter(self._said_after_backspace, self.tc.GetInsertionPoint(), say)
 		except Exception:
 			logger.exc("whole letters")
+		evt.Skip()
+
+	def _flush_backspace(self):
+		"""Removes the sign of a Backspace waiting for NVDA's caret timeout and says it."""
+		w = getattr(self, "_backspace_wait", None)
+		if not w:
+			return
+		self._backspace_wait = None
+		p, say, later = w
+		try:
+			later.cancel()
+			if self.tc.GetInsertionPoint() == p and p > 0:
+				# a key, not Remove: the rich edit widens a selection inside a letter to the whole letter
+				self._backspace_passing = True
+				try:
+					nvdatom.send_backspace(self.tc.GetHandle())
+				finally:
+					self._backspace_passing = False
+				if self.tc.GetInsertionPoint() == p - 1:
+					ui.message(say)
+		except Exception:
+			logger.exc("backspace in a letter")
+
+	def _flush_backspace_evt(self, evt):
+		self._flush_backspace()
 		evt.Skip()
 
 	def _said_after_backspace(self, p, say):

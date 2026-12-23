@@ -5,6 +5,9 @@
   and the page setup beside them; Update the pages writes it, builds again and shows the new pages. Uses pdftoppm and
   pdftotext from MiKTeX.
 * Backspace inside an Indian letter says only the part removed ("ಆ"), no longer "ಆ removed, ಕ".
+* Whole letters were sometimes heard twice ("ಕ್ಕಾ"): NVDA said the first code point before LaTeX Builder said the
+  letter. The editor now refuses TOM to NVDA (nvdatom.py), so NVDA reads whole letters itself; Backspace inside a
+  letter waits for NVDA's caret timeout so that only the removed sign is said.
 * Check Installation runs in the background, so the window no longer stops while the programs answer.
 * Document Settings is split into reading, the dialog and writing, so the preview can write the page setup the same way.
 

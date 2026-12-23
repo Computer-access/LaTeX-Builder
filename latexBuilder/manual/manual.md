@@ -71,7 +71,7 @@ When no document is open, the window shows the workspace instead of an empty edi
 
 ### 4.4 Editing tools
 
-- **Whole letters in Indian scripts:** Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole; the screen reader alone would say only its first part (ಕ for ಕಾ). Backspace inside such a letter removes only its last part, as in Word, and says only the part removed: in ಕಾ, "ಆ"; in ರ್ಯ, "ಯ". This can be turned off in Tools, Preferences, Speech and Sounds.
+- **Whole letters in Indian scripts:** Left and Right arrow move over a whole letter (ಕಾ, ಕ್ಷ, ष्टा) and say it whole; the screen reader alone would say only its first part (ಕ for ಕಾ). Backspace inside such a letter removes only its last part, as in Word, and says only the part removed: in ಕಾ, "ಆ"; in ರ್ಯ, "ಯ". With NVDA, NVDA itself says the whole letter, once; the part is removed a moment after Backspace (just after NVDA's caret timeout), so that NVDA does not say the whole letter first. This can be turned off in Tools, Preferences, Speech and Sounds.
 - **Control+5** comments or uncomments the selected lines (or the current line) with %.
 - **Alt+Shift+Right** and **Alt+Shift+Left** indent and unindent lines.
 - **Control+]** goes from a \begin to its \end and back. **Control+Shift+]** selects the environment around the cursor.
