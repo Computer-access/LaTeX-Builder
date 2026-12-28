@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.0 - unreleased
+* The Applications key, Shift+F10 and a right click open a menu of LaTeX Builder. In the text: cut, copy, paste, go to
+  the file, label or citation at the cursor, matching begin or end, select the environment, comment, Insert with all its
+  groups, read the line or paragraph, where am I, elements, check, errors and build, each with its shortcut. Before,
+  there was only the small menu of Windows (cut, copy, paste).
+* The workspace, Errors and Warnings, Footnotes and Endnotes, Commands and Shortcuts, the Package Manager, the pages of
+  the Page Preview and the lists to choose from have a menu with the commands of their buttons, and copy the line. The
+  manual, the logs and other texts have one to copy. They had none. A right click selects the line under the pointer.
+
 ## 2.9.0 - 2026-12-23
 * Page Preview (Build, Shift+F7): all pages of the PDF as pictures side by side, the list of pages with their text,
   and the page setup beside them; Update the pages writes it, builds again and shows the new pages. Uses pdftoppm and

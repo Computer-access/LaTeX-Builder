@@ -10,6 +10,7 @@ import ui
 import wx
 
 from . import builder
+from . import ctxmenu
 from . import logger
 from . import package_options
 from . import packages_catalog
@@ -179,6 +180,7 @@ class FilterListDialog(wx.Dialog):
 		main.Add(wx.StaticText(self, label="&Items:"), 0, wx.LEFT | wx.RIGHT | wx.TOP, 6)
 		self.list = wx.ListBox(self, choices=[it[0] for it in self.shown], size=(560, 320))
 		main.Add(self.list, 1, wx.EXPAND | wx.ALL, 6)
+		row = None
 		if extra_buttons:
 			row = wx.BoxSizer(wx.HORIZONTAL)
 			for label, cb in extra_buttons:
@@ -189,6 +191,8 @@ class FilterListDialog(wx.Dialog):
 		main.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, 8)
 		self.SetSizerAndFit(main)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._accept())
+		ctxmenu.for_list(self.list, lambda: [(self.FindWindowById(wx.ID_OK).GetLabel() + "\tEnter", self._accept, bool(self.shown))]
+			+ (ctxmenu.buttons(row) if row else []))
 		self.Bind(wx.EVT_BUTTON, self._on_ok, id=wx.ID_OK)
 		if self.shown:
 			self.list.SetSelection(min(max(initial, 0), len(self.shown) - 1))
@@ -262,6 +266,7 @@ def show_text(parent, title, text, caret_end=False):
 	main.Add(dlg.CreateStdDialogButtonSizer(wx.CLOSE), 0, wx.EXPAND | wx.ALL, 8)
 	dlg.SetEscapeId(wx.ID_CLOSE)
 	dlg.Bind(wx.EVT_BUTTON, lambda e: dlg.EndModal(wx.ID_CLOSE), id=wx.ID_CLOSE)
+	ctxmenu.for_text(tc, lambda: [("C&lose\tEsc", lambda: dlg.EndModal(wx.ID_CLOSE))])
 	dlg.SetSizerAndFit(main)
 	dlg.CentreOnScreen()
 	tc.SetFocus()
@@ -579,6 +584,7 @@ class TabbedFormDialog(wx.Dialog):
 						chosen = set(f.get("default") or [])
 						c = wx.CheckListBox(page, choices=[n + (", ticked" if n in chosen else "") for n in names], size=(460, 170))
 						c.lb_names = names
+						ctxmenu.for_ticks(c)
 						for i, name in enumerate(names):
 							if name in chosen:
 								c.Check(i, True)
@@ -685,6 +691,7 @@ def confirm_text(parent, title, intro, text, ok_label="&Apply"):
 	btns = dlg.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
 	main.Add(btns, 0, wx.EXPAND | wx.ALL, 8)
 	dlg.FindWindowById(wx.ID_OK).SetLabel(ok_label)
+	ctxmenu.for_text(tc)
 	dlg.SetSizerAndFit(main)
 	dlg.CentreOnScreen()
 	tc.SetFocus()
@@ -1384,6 +1391,7 @@ class NotesDialog(wx.Dialog):
 		self.SetSizerAndFit(main)
 		self.SetEscapeId(wx.ID_CANCEL)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_edit)
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(row))
 		self.list.Bind(wx.EVT_KEY_DOWN, self._on_key)
 		self.refresh(select_caret=True)
 		self.CentreOnScreen()
@@ -1699,6 +1707,8 @@ class ProblemsDialog(wx.Dialog):
 		self.Bind(wx.EVT_BUTTON, self.on_go, id=wx.ID_OK)
 		self.list.Bind(wx.EVT_LISTBOX, lambda e: self.update())
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_go)
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(row))
+		ctxmenu.for_text(self.text, lambda: ctxmenu.buttons(row))
 		self.filter.Bind(wx.EVT_TEXT, lambda e: self.refresh())
 		self.filter.Bind(wx.EVT_KEY_DOWN, self._filter_key)
 		self.refresh()
@@ -1893,6 +1903,7 @@ class CommandsDialog(wx.Dialog):
 		self.filter.Bind(wx.EVT_TEXT, lambda e: self.refresh())
 		self.filter.Bind(wx.EVT_KEY_DOWN, self._on_filter_key)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_run if allow_run else self.on_change)
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(grid))
 		self.SetSizerAndFit(main)
 		self.CentreOnScreen()
 		self.refresh()
@@ -2052,6 +2063,9 @@ class ManualDialog(wx.Dialog):
 		self.tree.Bind(wx.EVT_TREE_SEL_CHANGED, self.on_select)
 		self.tree.Bind(wx.EVT_TREE_ITEM_ACTIVATED, lambda e: self.text.SetFocus())
 		self.search.Bind(wx.EVT_TEXT_ENTER, self.on_search)
+		ctxmenu.bind(self.tree, lambda: [("&Read This Section\tEnter", self.text.SetFocus),
+			("&Copy This Section", lambda: ctxmenu.copy(self.text.GetValue())), ("&Search the Manual", self.search.SetFocus)])
+		ctxmenu.for_text(self.text, lambda: [("Back to the C&ontents", self.tree.SetFocus), ("Search the &Manual", self.search.SetFocus)])
 		self.SetSizerAndFit(main)
 		self.CentreOnScreen()
 		if self.items:
@@ -2183,6 +2197,7 @@ class PackageManagerDialog(wx.Dialog):
 		self.filter.Bind(wx.EVT_TEXT, lambda e: self.refresh())
 		self.filter.Bind(wx.EVT_KEY_DOWN, self._filter_key)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, self.on_add)
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(grid))
 		self.SetSizerAndFit(main)
 		self.CentreOnScreen()
 		self.refresh()

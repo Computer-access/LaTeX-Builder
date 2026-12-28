@@ -12,4 +12,5 @@ gui_missing_tools.py MiKTeX or Pandoc not installed: the dialog, its buttons and
 test_version.py   the version number comes from latexBuilder\version.txt, and the build files read it from there
 gui_editor_letters.py whole Indian letters on Left/Right/Backspace, Alt+Down repeating the last jump, the Elements list, installing without winget (nothing downloaded)
 gui_preview.py      Page Preview (builds a tiny PDF twice with pdflatex, draws its pages, Update writes the page setup) and Check Installation not stopping the window
+gui_context_menus.py the menus of the Applications key, Shift+F10 and the right click, opened with real keys (only in the GitHub build, or with MENU_TESTS=1)
 run_quick.py      runs the quick tests one after another; ..\test.cmd calls it and writes everything to test_output.txt
