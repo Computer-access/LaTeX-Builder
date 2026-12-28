@@ -288,7 +288,8 @@ class EditorFrame(wx.Frame):
 		commands about the place of the cursor, with their shortcuts."""
 		self._flush_backspace()
 		tc = self.tc
-		some = tc.HasSelection()
+		start, end = tc.GetSelection()
+		some = start != end
 
 		def cmd(key):
 			label = self.command_labels[key]

@@ -51,6 +51,9 @@ class Host:
 
 def steps():
 	yield 1.0
+	wx.TheClipboard.Open()
+	wx.TheClipboard.SetData(wx.TextDataObject("text to paste"))
+	wx.TheClipboard.Close()
 	frame.Raise()
 	three = menuprobe.threeWays
 	yield from three(check, "workspace", frame.workspace.list, ["Open", "New document", "Open file"])
