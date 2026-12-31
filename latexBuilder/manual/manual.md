@@ -48,6 +48,8 @@ LaTeX Builder runs in one window. When it is already open and you open a .tex fi
 
 The menu bar has File, Edit, Insert, Navigate, View, Project, Build, Tools and Help.
 
+The **Applications key**, **Shift+F10** or a right click opens a menu for the place you are in. In the text it has cut, copy and paste, go to the file, label or citation at the cursor, matching begin or end, select environment, comment, the Insert groups, read line and paragraph, current position, elements, check, errors and build. In the workspace and in the lists of other windows (errors, notes, commands, packages, pages) it has the commands of the buttons and Copy This Line.
+
 ### 4.1 The workspace
 
 When no document is open, the window shows the workspace instead of an empty editor:

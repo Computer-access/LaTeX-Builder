@@ -10,7 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = [
 	["test_version.py"], ["test_instance.py"], ["test_digits.py"], ["test_envdef.py"],
 	["gui_editor_letters.py"], ["gui_preview.py"], ["gui_missing_tools.py"], ["gui_page_notes.py"], ["gui_focus.py"], ["gui_insert.py"],
-	["gui_templates.py"], ["gui_settings_file.py"], ["fuzz_settings.py", "1", "200"], ["lifecycle.py"],
+	["gui_templates.py"], ["gui_context_menus.py"], ["gui_settings_file.py"], ["fuzz_settings.py", "1", "200"], ["lifecycle.py"],
 ]
 
 failed = []

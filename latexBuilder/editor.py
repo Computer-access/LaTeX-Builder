@@ -19,6 +19,7 @@ import ui
 import wx
 
 from . import builder
+from . import ctxmenu
 from . import dialogs
 from . import envdef
 from . import importer
@@ -159,6 +160,7 @@ class Workspace(wx.Panel):
 		self.SetSizer(s)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: f._guard(lambda _e: f.ws_open(), e))
 		self.list.Bind(wx.EVT_KEY_DOWN, self.on_key)
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(self.grid))
 
 	def on_key(self, evt):
 		k = evt.GetKeyCode()
@@ -277,8 +279,38 @@ class EditorFrame(wx.Frame):
 		tc.Bind(wx.EVT_KEY_DOWN, self._on_editor_key)
 		tc.Bind(wx.EVT_LEFT_DOWN, self._flush_backspace_evt)
 		tc.Bind(wx.EVT_KILL_FOCUS, self._flush_backspace_evt)
+		ctxmenu.bind(tc, self._editor_menu)
 		tc._tom_guard = nvdatom.TomGuard(tc.GetHandle()) if self.plugin.cfg.get("whole_letters", True) else None
 		return tc
+
+	def _editor_menu(self):
+		"""The menu of the Applications key, Shift+F10 and right click in the text: cut, copy and paste, and the
+		commands about the place of the cursor, with their shortcuts."""
+		self._flush_backspace()
+		tc = self.tc
+		start, end = tc.GetSelection()
+		some = start != end
+
+		def cmd(key):
+			label = self.command_labels[key]
+			return self._menu_entry(key, label.split(": ", 1)[1])
+
+		insert = []
+		for cat in snippets.CATEGORIES:
+			title = "Insert " + MENU_NAMES[cat].replace("&", "") + ": "
+			insert.append((MENU_NAMES[cat], [cmd(k) for k in self.command_order if self.command_labels[k].startswith(title)]))
+		return [("Cu&t\tCtrl+X", tc.Cut, some), ("&Copy\tCtrl+C", tc.Copy, some), ("&Paste\tCtrl+V", tc.Paste, tc.CanPaste()),
+			("Select &All\tCtrl+A", tc.SelectAll), None,
+			cmd("edit:go to file, label or citation at the cursor"), cmd("edit:go to matching begin or end"),
+			cmd("edit:select current environment"), cmd("edit:comment or uncomment lines (%)"), None,
+			("&Insert", insert + [None, cmd("edit:insert environment...")]), None,
+			cmd("view:read line as plain text"), cmd("view:read paragraph as plain text"), cmd("navigate:announce where i am"),
+			cmd("navigate:elements list..."), None,
+			cmd("build:check the document (without building)"), cmd("build:problems: errors and warnings"), cmd("build:build...")]
+
+	def _menu_entry(self, key, label):
+		acc = self.effective(key)
+		return (label + ("\t" + acc if acc else ""), self.handlers[key])
 
 	def _nvda_reads_letters(self):
 		"""True when NVDA was refused TOM and so says whole letters itself (nvdatom)."""

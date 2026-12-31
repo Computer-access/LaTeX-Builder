@@ -18,6 +18,7 @@ import ui
 import wx
 
 from . import builder
+from . import ctxmenu
 from . import dialogs
 from . import logger
 from . import pagesetup
@@ -335,6 +336,20 @@ class PreviewDialog(wx.Dialog):
 		self.list.Bind(wx.EVT_LISTBOX, self._list_select)
 		self.list.Bind(wx.EVT_LISTBOX_DCLICK, lambda e: self._grid_activate(self.list.GetSelection()))
 		self.per_row.Bind(wx.EVT_CHOICE, self._per_row)
+		self.menu_buttons = right
+		ctxmenu.for_list(self.list, lambda: ctxmenu.buttons(right))
+		ctxmenu.for_text(self.text)
+		self.grid.Bind(wx.EVT_CONTEXT_MENU, self._grid_menu)
+
+	def _grid_menu(self, evt):
+		"""A right click on the picture of a page selects the page and opens the menu of the list."""
+		at = self.grid.ScreenToClient(evt.GetPosition())
+		x, y = self.grid.CalcUnscrolledPosition(at.x, at.y)
+		page = next((i for i in range(self.grid.count) if self.grid._rect(i).Contains(x, y)), None)
+		if page is not None:
+			self.grid.select(page, scroll=False)
+			self._grid_select(page)
+		ctxmenu.popup(self.grid, at, lambda: ctxmenu.buttons(self.menu_buttons))
 
 	# ---------------------------------------------------------------- the pages
 	def load(self, pdf, announce=None):

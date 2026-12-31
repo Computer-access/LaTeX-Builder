@@ -1,0 +1,37 @@
+# The window tests on Windows, for pull requests and for the main branch: every menu command in every state,
+# and the menus of the Applications key opened with real key presses.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: python -m pip install --disable-pip-version-check -q -r requirements.txt
+      - name: Tests
+        shell: pwsh
+        working-directory: tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          $bad = @()
+          foreach ($test in "test_version", "gui_context_menus", "gui_focus", "lifecycle") {
+            "===== $test"
+            $out = python "$test.py" 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            $out
+            if ($code -or $out -match "(?m)^FAIL" -or $out -match "Traceback") { $bad += $test }
+          }
+          if ($bad) { Write-Error "Failed: $bad"; exit 1 }
